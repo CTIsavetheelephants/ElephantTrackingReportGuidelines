@@ -1,29 +1,3 @@
-library(sp)
-library(terra)
-library(move)
-library(move2)
-library(tidyverse)
-library(sf)
-library(RColorBrewer)
-library(classInt)
-library(amt)
-library(mapview)
-library(elevatr)
-library(ggplot2)
-library(raster)
-library(ggnewscale)
-library(tidyterra)
-library(magrittr)
-library(units)
-library(lubridate)
-library(ggmap)
-library(viridis)
-library(OpenStreetMap)
-library(rnaturalearth)
-library(osmdata)
-library(tmap)
-library(adehabitatHR)
-library(gridExtra)
 
 # Needed functions and R objects for producing the maps
 source("Code/Mapping_setup.R")
@@ -32,7 +6,7 @@ source("Code/Mapping_setup.R")
 source("Code/average_speedMAP.R")
 source("Code/day-night_tracksMAP.R")
 source("Code/ele_in_studyareaMAP.R")
-source("Code/points_by_segmentsMAP.R")
+source("Code/points_by_seasonMAP.R")
 source("Code/seasonal_mcpMAP.R")
 source("Code/speed_segmentsMAP.R")
 source("Code/utilization_distributionMAP.R")
@@ -57,3 +31,21 @@ for (i in 1:n_ele) {
 }
 
 
+# Study area
+source("Code/ele_in_studyareaMAP.R")
+
+# Change number of brackets to produce a map for each individual, and add lines for additional elephants
+tmapall_2 <- tmap_arrange(ele_in_studyareaMAP[[1]],
+                          ele_in_studyareaMAP[[2]],
+                          ele_in_studyareaMAP[[3]],
+                          ele_in_studyareaMAP[[4]],
+                          ele_in_studyareaMAP[[5]],
+                          ele_in_studyareaMAP[[6]],
+                          ele_in_studyareaMAP[[7]],
+                          ele_in_studyareaMAP[[8]],
+                          ele_in_studyareaMAP[[9]],
+                          ncol = 3, nrow = 3, asp = NA)
+
+
+# Change file name as appropriate
+tmap_save(tmapall_2, "Data/All_elephants_studyarea.png", height = 8, width = 7)

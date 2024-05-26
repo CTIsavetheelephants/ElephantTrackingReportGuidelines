@@ -1,7 +1,6 @@
 # Needed functions - **change the source script path name to location on your computer
 # For creating line segments for each consecutive pair of gps fixes
 source("Code/mt_segments2.R")
-source("Code/Mapping_setup.R")
 
 
 ##---------------------------------------------------------------------------
@@ -18,7 +17,7 @@ for (i in 1:length(mt_track_data(m1)$name)) {
     tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
     tm_shape(st_make_valid(bd)) + tm_borders() +
     tm_shape(st_make_valid(m2)) + tm_dots(col = "season", 
-                                          size = 0.3, alpha = 0.5,
+                                          size = 0.08, alpha = 0.5,
                                           labels = c("Dry", "Wet"),
                                           palette=c(wet='blue', dry='yellow'),
                                           title = "Season") +
@@ -26,9 +25,10 @@ for (i in 1:length(mt_track_data(m1)$name)) {
               legend.position = c("right", "bottom"),
               bg.color = "white", legend.text.size = 0.5,
               legend.title.size = 0.8, frame = TRUE) +
-    tm_layout(asp = 0) 
+    tm_layout(asp = 0, title = "Fixes per Season", title.position = c("left", "top"),
+              title.size = 0.9)
 }
 
-points_by_seasonMAP[[5]] # Change number in bracket to walk through each individual elephant's map
+points_by_seasonMAP[[3]] # Change number in bracket to walk through each individual elephant's map
 
 rm(m2);rm(bounds)

@@ -1,7 +1,6 @@
 # Needed functions - **change the source script path name to location on your computer
 # For creating line segments for each consecutive pair of gps fixes
 source("Code/mt_segments2.R")
-source("Code/Mapping_setup.R")
 
 
 ##---------------------------------------------------------------------------
@@ -33,7 +32,9 @@ for (i in 1:length(mt_track_data(m1)$name)) {
     tm_legend(position = c("right", "bottom"), 
               frame = TRUE,
               bg.color="white", legend.text.size = 0.5,
-              legend.title.size = 0.8)
+              legend.title.size = 0.8) +
+    tm_layout(title = "Speed per Fix Interval", title.position = c("left", "top"),
+              title.size = 0.9)
 }
 
 speed_segmentsMAP[[3]] # Change number in bracket to walk through each individual elephant's map

@@ -1,7 +1,6 @@
 # Needed functions - **change the source script path name to location on your computer
 # For creating line segments for each consecutive pair of gps fixes
 source("Code/mt_segments2.R")
-source("Code/Mapping_setup.R")
 
 # For generating MCPs
 source("Code/mcp.R")
@@ -45,14 +44,16 @@ for (i in 1:length(mt_track_data(m1)$name)) {
                                        raster.downsample = TRUE)+
     tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
     tm_shape(st_make_valid(bd)) + tm_borders() +
-    tm_shape(st_make_valid(mcp.list_sub)) + tm_polygons(col = "Season", alpha = 0.5)+
+    tm_shape(st_make_valid(mcp.list_sub)) + tm_polygons(col = "Season", alpha = 0.5) +
     tm_legend(position = c("right", "bottom"), 
               frame = TRUE,
               bg.color="white", legend.text.size = 0.5,
-              legend.title.size = 0.8) 
+              legend.title.size = 0.8) +
+    tm_layout(title = "Seasonal Home Range", title.position = c("left", "top"),
+              title.size = 0.9)
 }
 
-seasonal_mcpMAP[[5]] # Change number in bracket to walk through each individual elephant's map
+seasonal_mcpMAP[[3]] # Change number in bracket to walk through each individual elephant's map
 
 rm(m2.wet);rm(m2.dry);rm(m2);rm(mcp.list_sub);rm(bounds)
 

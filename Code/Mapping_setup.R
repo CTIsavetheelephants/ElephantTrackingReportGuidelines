@@ -39,16 +39,21 @@ source("Code/mcp.R")
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------
 # Load movement dataset - **change dataset file path name to location on your computer
-ele_dataset <- read.csv("Data/Samburu_Feb2024.csv", header = TRUE)
+ele_dataset <- read.csv("Data/Movementdata/Samburu_Feb2024.csv", header = TRUE)
 
-# This may need adjusting based on datasets loaded. Its meant to convert to local time,
-# and, in this example, a Kenya-specific UTM projection
+# This may need adjusting based on datasets loaded. To read in the coordinates from the above
+# dataset, we use wkt, but your specific dataset may require a different way of loading these.
+# A common way is to use coords = c("x", "y") in the place of wkt = "geometry", where you 
+# will need to change the x and y labels to match the names of your coordinate columns.
+# This code is also meant to convert to local time, and, in this example, 
+# a Kenya-specific UTM projection. Change the second crs below to your specific location, 
+# as well as the time_corrected.
 ele_dataset <- ele_dataset %>% st_as_sf(wkt = "geometry", crs = 4326) %>%
   mutate(timestamp_gmt = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "GMT")) %>%
-  mutate(timestamp_eat = with_tz(timestamp_gmt, "Africa/Nairobi")) %>% 
-  st_transform(., crs = 21037)
+  mutate(timestamp_corrected = with_tz(timestamp_gmt, "Africa/Nairobi")) %>% 
+  st_transform(., crs = 21037) # Make sure to change this to your location and change all subsequent crs in code below
 head(ele_dataset)
-range(ele_dataset$timestamp_eat) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
+range(ele_dataset$timestamp_corrected) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
 #mapview(ele_dataset)
 
 n_ele <- length(unique(ele_dataset$name))
@@ -56,9 +61,9 @@ ele_names <- sort(unique(ele_dataset$name))
 
 # Convert movement data to move2 object for calculating speed and net displacement
 m1 <- mt_as_move2(ele_dataset, 
-                  time_column = "timestamp_eat", 
+                  time_column = "timestamp_corrected", 
                   track_id_column = "name" ) |>
-  sf::st_set_crs(21037)
+  sf::st_set_crs(21037) # Change this crs to match your location
 
 # Calculating movement speed and displacement distances
 m1 %<>% mutate(speed = mt_speed(.), displacement = c(st_distance(
@@ -79,10 +84,11 @@ m1$speed <- set_units(m1$speed, km/hr)
 m1 %<>% mutate(speed_quantile = ntile(speed, 20)) # Breaking speed into 20 classes
 head(m1)
 
-# Creating season and day/night columns
-m1 %<>% mutate(month = month(timestamp_eat)) %>% 
+# Creating season and day/night columns. Kenya has multiple wet seasons. You will need to change
+# the months associated with wet season in the code below to match the conditions in your area of interest
+m1 %<>% mutate(month = month(timestamp_corrected)) %>% 
   mutate(season = ifelse(month %in% c(2,3,4,5,11,12), "wet", "dry"),# multiple wet seasons
-         time_numeric = as.numeric(format(timestamp_eat, "%H%M"))) %>%
+         time_numeric = as.numeric(format(timestamp_corrected, "%H%M"))) %>%
   mutate(day_night = ifelse(time_numeric < 530 | time_numeric > 2000, "Night", "Day"))
 head(m1)
 
@@ -115,18 +121,12 @@ head(bd)
 unique(bd$LANDUSE)
 
 # Projecting to UTMs
-bd <- bd %>% st_transform(., crs = 21037)
-
-# Can select from the following:
-# [1] "Trust Land"             "Forest Reserves"        "Government Land"        "Ranches"               
-# [5] "Rhino Sanctuary"        "National Reserves"      "Settlements"            "CCA"                   
-# [9] "Mukogodo Group Ranches" "Urban Settlements"      "Swamp"                  "Large Scale Farms"     
-# [13] "PWS"                    "National Park" 
+bd <- bd %>% st_transform(., crs = 21037) # Change this crs to match your location
 
 # Create bounding box from forest reserve data
 box_buf_fr <- st_bbox(bd) %>% 
   st_as_sfc() %>%
-  st_as_sf() %>% st_buffer(., dist = 5000)
+  st_as_sf() %>% st_buffer(., dist = 10000) # this buffer size can be adjusted based on the look of your maps
 #plot(box_buf_fr)
 
 
@@ -139,7 +139,7 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
   bbox.buf.list[[i]] <- st_bbox(m2) %>% 
     st_as_sfc() %>%
-    st_as_sf() %>% st_buffer(., dist = 2500)
+    st_as_sf() %>% st_buffer(., dist = 5000) # this buffer size can be adjusted based on the look of your maps
 }
 
 rm(m2)
@@ -147,7 +147,7 @@ rm(m2)
 ##---------------------------------------------------------------------------
 # Creating hillshade for full study area
 # First get elevation layer - this does require internet access
-mdt_large <- elevatr::get_elev_raster(box_buf_fr, z = 10)
+mdt_large <- elevatr::get_elev_raster(box_buf_fr, z = 10) # Change this zoom "z" to help with R memory or computation issues
 
 # Calculate slope
 sl_large <- rast(terrain(mdt_large, "slope", unit = "radians"))
