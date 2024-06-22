@@ -41,6 +41,8 @@ source("Code/mcp.R")
 # Load movement dataset - **change dataset file path name to location on your computer
 ele_dataset <- read.csv("Data/Movementdata/Thuma_2024.csv", header = TRUE)
 
+ele_dataset2 <- read.csv("Data/Movementdata/Thuma2_2024.csv", header = TRUE) # Looks to be additional data for Diana, and a new Diana_GNP
+
 # This may need adjusting based on datasets loaded. Its meant to convert to local time,
 # and, in this example, a Kenya-specific UTM projection
 ele_dataset <- ele_dataset %>% st_as_sf(wkt = "geometry", crs = 4326) %>%

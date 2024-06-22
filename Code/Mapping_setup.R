@@ -51,7 +51,8 @@ ele_dataset <- read.csv("Data/Movementdata/Samburu_Feb2024.csv", header = TRUE)
 ele_dataset <- ele_dataset %>% st_as_sf(wkt = "geometry", crs = 4326) %>%
   mutate(timestamp_gmt = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "GMT")) %>%
   mutate(timestamp_corrected = with_tz(timestamp_gmt, "Africa/Nairobi")) %>% 
-  st_transform(., crs = 21037) # Make sure to change this to your location and change all subsequent crs in code below
+  st_transform(., crs = 21037) %>% # Make sure to change this to your location and change all subsequent crs in code below
+  dplyr::arrange(name, fixtime)
 head(ele_dataset)
 range(ele_dataset$timestamp_corrected) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
 #mapview(ele_dataset)
