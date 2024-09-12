@@ -39,21 +39,18 @@ source("Code/mcp.R")
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------
 # Load movement dataset - **change dataset file path name to location on your computer
-#ele_dataset <- read.csv("Data/SSudan_all_elephants.csv", header = TRUE)
+#ele_dataset <- read.csv("Data/Movementdata/SSudan_all_elephants.csv", header = TRUE)
 
-ele_dataset <- read.csv("Data/Boma_tracks_May2024.csv", header = TRUE)
+ele_dataset <- read.csv("Data/Movementdata/Boma_tracks_May2024.csv", header = TRUE)
 head(ele_dataset)
-ele_dataset <- ele_dataset %>% dplyr::select(., fixtime, X, Y, name) %>%
-  rename(Fixtime = fixtime, ID = name)
 
 # South Sudan dataset
 # This may need adjusting based on datasets loaded. Its meant to convert to local time,
 # and, in this example, a Kenya-specific UTM projection
 ele_dataset <- ele_dataset %>% st_as_sf(coords = c("X", "Y"), crs = 4326) %>%
-  mutate(timestamp_corrected = as.POSIXct(Fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "Africa/Nairobi"),
-         name = ID) %>%
+  mutate(timestamp_corrected = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "Africa/Nairobi")) %>%
   mutate(month = month(timestamp_corrected), day = day(timestamp_corrected)) %>%
-  st_transform(., crs = 21037)
+  st_transform(., crs = 32637)
 head(ele_dataset)
 range(ele_dataset$timestamp_corrected) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
 #mapview(ele_dataset)
@@ -65,7 +62,7 @@ ele_names <- sort(unique(ele_dataset$name))
 m1 <- mt_as_move2(ele_dataset, 
                   time_column = "timestamp_corrected", 
                   track_id_column = "name" ) |>
-  sf::st_set_crs(21037)
+  sf::st_set_crs(32637)
 
 # Calculating movement speed and displacement distances
 m1 %<>% mutate(speed = mt_speed(.), displacement = c(st_distance(
@@ -116,7 +113,7 @@ for (i in 1:length(mt_track_data(m1)$name)){
 rm(m2)
 
 ##---------------------------------------------------------------------------
-# Load boundary layer - **change file path name to the location of your boundary layer on your computer
+# Load boundary layer - **change file path name to the location of your study area/boundary layer on your computer
 # The input file geodatabase
 egdb <- "C:/Users/angie/OneDrive/Desktop/AWA/STE/MyProject/MyProject.gdb"
 
@@ -126,7 +123,7 @@ ssd2 <- st_read(dsn=egdb, layer="SSD_protectedareas2")
 ssd <- rbind(ssd0,ssd1,ssd2)
 
 # Projecting to UTMs
-bd <- ssd %>% st_transform(., crs = 21037)
+bd <- ssd %>% st_transform(., crs = 32637)
 
 # Create bounding box from forest reserve data
 box_buf_fr <- st_bbox(bd) %>% 
@@ -154,7 +151,7 @@ rm(m2)
 ##---------------------------------------------------------------------------
 # Creating hillshade for full study area
 # First get elevation layer - this does require internet access
-mdt_large <- elevatr::get_elev_raster(box_buf_fr, z = 10)
+mdt_large <- elevatr::get_elev_raster(box_buf_fr, z = 8)
 
 # Calculate slope
 sl_large <- rast(terrain(mdt_large, "slope", unit = "radians"))

@@ -51,7 +51,7 @@ ele_dataset <- read.csv("Data/Movementdata/Samburu_Feb2024.csv", header = TRUE)
 ele_dataset <- ele_dataset %>% st_as_sf(wkt = "geometry", crs = 4326) %>%
   mutate(timestamp_gmt = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "GMT")) %>%
   mutate(timestamp_corrected = with_tz(timestamp_gmt, "Africa/Nairobi")) %>% 
-  st_transform(., crs = 21037) %>% # Make sure to change this to your location and change all subsequent crs in code below
+  st_transform(., crs = 32637) %>% # Make sure to change this to your location and change all subsequent crs in code below
   dplyr::arrange(name, fixtime)
 head(ele_dataset)
 range(ele_dataset$timestamp_corrected) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
@@ -64,7 +64,7 @@ ele_names <- sort(unique(ele_dataset$name))
 m1 <- mt_as_move2(ele_dataset, 
                   time_column = "timestamp_corrected", 
                   track_id_column = "name" ) |>
-  sf::st_set_crs(21037) # Change this crs to match your location
+  sf::st_set_crs(32637) # Change this crs to match your location
 
 # Calculating movement speed and displacement distances
 m1 %<>% mutate(speed = mt_speed(.), displacement = c(st_distance(
@@ -122,7 +122,7 @@ head(bd)
 unique(bd$LANDUSE)
 
 # Projecting to UTMs
-bd <- bd %>% st_transform(., crs = 21037) # Change this crs to match your location
+bd <- bd %>% st_transform(., crs = 32637) # Change this crs to match your location
 
 # Create bounding box from forest reserve data
 box_buf_fr <- st_bbox(bd) %>% 

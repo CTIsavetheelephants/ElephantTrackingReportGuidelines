@@ -1,6 +1,6 @@
 
 # Needed functions and R objects for producing the maps
-source("Code/Mapping_setup_SSudan.R")
+source("Code/SSudan/Mapping_setup_SSudan.R")
 
 # Now source the mapping scripts
 source("Code/average_speedMAP.R")
