@@ -18,14 +18,18 @@ for (i in 1:1:length(mt_track_data(m1)$name)) {
   # First: Kernel home range for each individual
   m2_spat <- as(m2, "Spatial") # first convert to spatialpointsdataframe to use kernelUD
   m2_spat <- m2_spat[,"name"] # including only unique id
-  m2_spat_ud <- kernelUD(m2_spat, h = "href", extent = 0.5, grid = 300) # increase grid for finer resolution
+  m2_spat_ud <- kernelUD(m2_spat, h = "href", extent = 0.5, grid = 500) # increase grid for finer resolution
   
   m2_spat_ud_rast <- raster(estUDm2spixdf(m2_spat_ud))
-  m2_spat_ud_rast[m2_spat_ud_rast < 0.000000000005] <- NA
+  m2_spat_ud_rast[m2_spat_ud_rast < 0.005] <- NA
   m2_spat_ud_rast <- rescale(m2_spat_ud_rast) # for easier plotting
+  
+  names(m2_spat_ud_rast) <- "layer"
   
   ud.list[[i]] <- m2_spat_ud_rast
 }
+
+
 plot(ud.list[[3]]) # visualize 
 
 
@@ -33,33 +37,30 @@ plot(ud.list[[3]]) # visualize
 utilization_distributionMAP <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
-  ud.list_sub <- ud.list[[i]]
+  
   bounds <- st_bbox(bbox.buf.list[[i]])
-  n <- names(ud.list_sub)
-  high_val <- range(values(ud.list[[i]]), na.rm = TRUE)[2]
-  mid_val <- median(values(ud.list[[i]]), na.rm = TRUE)
-  utilization_distributionMAP[[i]] <- tm_shape(hill_single_large, bbox = bounds,
-                                                   raster.downsample = TRUE)+
-    tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
-    tm_shape(st_make_valid(bd)) + tm_borders() +
-    tm_shape(ud.list_sub) + tm_raster(col = n,
-                                      palette = "-RdYlGn",
-                                      title = "Probability of Use",
-                                      style = "cont",
-                                      breaks = c(0,high_val), # can add mid value here also
-                                      labels = c("Low","High"), alpha = 0.7,
-                                      legend.reverse = TRUE) +
-    tm_legend(position = c("right", "bottom"), 
-              frame = TRUE,
-              bg.color="white", legend.text.size = 0.5,
-              legend.title.size = 0.8) +
-    tm_layout(title = "Estimated Probability of Use", title.position = c("left", "top"),
-              title.size = 0.9)
+  ud.list_sub <- rast(ud.list[[i]])
+  ud.list_sub <- crop(ud.list_sub, bounds)
+  me.rast <- basemap_terra(bounds)
+
+  utilization_distributionMAP[[i]] <- ggplot() +
+    geom_spatraster_rgb(data = me.rast) +
+    geom_spatraster(data = ud.list_sub) +
+    scale_fill_gradientn(na.value = "transparent", 
+                         colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.5)) +
+    labs(fill="Probability of Use") + 
+    annotation_scale(location = "bl",
+                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
+    ggtitle("Home Range") + 
+    theme(plot.title = element_text(size=10),
+          plot.margin = unit(c(0,0,0,0), "lines")) +  
+    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+          legend.key.height = unit(0.5, 'cm'), #change legend key height
+          legend.key.width = unit(0.5, 'cm'), #change legend key width
+          legend.title = element_text(size=6), #change legend title font size
+          legend.text = element_text(size=6)) #change legend text font size
+  
 }
 
-utilization_distributionMAP[[3]] # Change number in bracket to walk through each individual elephant's map
-
-rm(m2_spat);rm(m2);rm(m2_spat_ud);rm(m2_spat_ud_rast);rm(ud.list_sub);rm(high_val);
-rm(mid_val);rm(bounds)
-
+utilization_distributionMAP[[1]]
 

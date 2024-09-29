@@ -7,7 +7,8 @@ library(sf)
 library(RColorBrewer)
 library(classInt)
 library(amt)
-library(mapview)
+library(ggpubr)
+library(gridExtra)
 library(elevatr)
 library(ggplot2)
 library(raster)
@@ -22,8 +23,12 @@ library(OpenStreetMap)
 library(rnaturalearth)
 library(osmdata)
 library(tmap)
+library(tmaptools)
+library(basemaps)
+library(ggspatial)
 library(adehabitatHR)
 library(gridExtra)
+library(ggmap)
 
 # Needed functions - **change the source script path name to location on your computer
 # For creating line segments for each consecutive pair of gps fixes
@@ -32,6 +37,7 @@ source("Code/mt_segments2.R")
 # For generating MCPs
 source("Code/mcp.R")
 
+set_defaults(map_service = "osm", map_type = "streets")
 
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------
@@ -49,8 +55,7 @@ head(ele_dataset)
 # and, in this example, a Kenya-specific UTM projection
 ele_dataset <- ele_dataset %>% st_as_sf(coords = c("X", "Y"), crs = 4326) %>%
   mutate(timestamp_corrected = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "Africa/Nairobi")) %>%
-  mutate(month = month(timestamp_corrected), day = day(timestamp_corrected)) %>%
-  st_transform(., crs = 32637)
+  mutate(month = month(timestamp_corrected), day = day(timestamp_corrected)) 
 head(ele_dataset)
 range(ele_dataset$timestamp_corrected) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
 #mapview(ele_dataset)
@@ -62,7 +67,7 @@ ele_names <- sort(unique(ele_dataset$name))
 m1 <- mt_as_move2(ele_dataset, 
                   time_column = "timestamp_corrected", 
                   track_id_column = "name" ) |>
-  sf::st_set_crs(32637)
+  sf::st_set_crs(4326)
 
 # Calculating movement speed and displacement distances
 m1 %<>% mutate(speed = mt_speed(.), displacement = c(st_distance(
@@ -80,6 +85,7 @@ if (length(unique(ele_dataset$name)) == length(which(is.na(m1$speed)))) {
 
 # Determining a unified scale for speed across individuals (may not end up using this)
 m1$speed <- set_units(m1$speed, km/hr)
+m1$speed <- drop_units(m1$speed)
 m1 %<>% mutate(speed_quantile = ntile(speed, 20)) # Breaking speed into 20 classes
 head(m1)
 
@@ -113,30 +119,15 @@ for (i in 1:length(mt_track_data(m1)$name)){
 rm(m2)
 
 ##---------------------------------------------------------------------------
-# Load boundary layer - **change file path name to the location of your study area/boundary layer on your computer
-# The input file geodatabase
-egdb <- "C:/Users/angie/OneDrive/Desktop/AWA/STE/MyProject/MyProject.gdb"
-
-ssd0 <- st_read(dsn=egdb, layer="SSD_protectedareas0")
-ssd1 <- st_read(dsn=egdb, layer="SSD_protectedareas1")
-ssd2 <- st_read(dsn=egdb, layer="SSD_protectedareas2")
-ssd <- rbind(ssd0,ssd1,ssd2)
-
-# Projecting to UTMs
-bd <- ssd %>% st_transform(., crs = 32637)
-
-# Create bounding box from forest reserve data
-box_buf_fr <- st_bbox(bd) %>% 
+# Create bounding box around all of the data
+box_buf_fr <- st_bbox(m1) %>% 
   st_as_sfc() %>%
   st_as_sf() %>% st_buffer(., dist = 50000)
 #plot(box_buf_fr)
 
-rm(ssd);rm(ssd0);rm(ssd1);rm(ssd2)
-
 
 ##---------------------------------------------------------------------------
 # Creating individual boundary boxes
-# Create bounding box from movement data, used to select mapping area
 bbox.buf.list <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
@@ -149,23 +140,12 @@ for (i in 1:length(mt_track_data(m1)$name)) {
 rm(m2)
 
 ##---------------------------------------------------------------------------
-# Creating hillshade for full study area
-# First get elevation layer - this does require internet access
-mdt_large <- elevatr::get_elev_raster(box_buf_fr, z = 8)
-
-# Calculate slope
-sl_large <- rast(terrain(mdt_large, "slope", unit = "radians"))
-
-# Calculate aspect
-asp_large <- rast(terrain(mdt_large, "aspect", unit = "radians"))
-
-# calculate the hillshade effect with 45º of elevation
-hill_single_large <- shade(sl_large, asp_large, 
-                           angle = 45, 
-                           direction = 300,
-                           normalize= TRUE)
-
-rm(mdt_large);rm(sl_large);rm(asp_large)
+# Creating empty raster
+template_raster <- rast(ext(box_buf_fr), nrows = 1000, ncol = 1000)
+crs(template_raster) <- crs(m1)
+values(template_raster) <- 0
+names(template_raster) <- "layer"
+#plot(template_raster)
 
 
 # items needed for-------------------------------------------------------------- 
@@ -174,8 +154,7 @@ rm(mdt_large);rm(sl_large);rm(asp_large)
 
 # SPEED MAP-------------------------- 
 # Creating some objects to reference in speed map
-high_speed <- drop_units(range(m1$speed, na.rm = TRUE)[2])
-mid_speed <- drop_units(median(m1$speed, na.rm = TRUE))
+#NA
 
 # DAY-NIGHT TRACKS MAP-------------------------- 
 #NA
@@ -232,34 +211,12 @@ rm(m2_spat);rm(m2);rm(m2_spat_ud);rm(m2_spat_ud_rast)
 
 
 # AVERAGE SPEED PER GRID CELL MAPS-------------------------- 
-# Use the hillshade raster as the grid to summarize speed
-template_raster <- hill_single_large
-values(template_raster) <- 0
-names(template_raster) <- "layer"
-template_raster <- aggregate(template_raster, fact=15)
+# Creating some objects to reference in speed map
+high_val <- max(m1$speed, na.rm = TRUE)
 
-speed.raster.list <- list()
+mid_val <- median(m1$speed, na.rm = TRUE)
 
-for (i in 1:1:length(mt_track_data(m1)$name)) {
-  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
-  mt_track_id(m2) <- NULL # converts to just an sf object
-  m2$speed <- drop_units(m2$speed)
-  
-  speed.raster.list[[i]] <- terra::rasterize(vect(m2), template_raster, field = "speed",  
-                                             fun = "mean", background = NA)
-  
-}
-
-# Getting the max and median average speed across all individuals
-high_val <- max(unlist(lapply(speed.raster.list, FUN = function (x) {
-  range(values(x), na.rm = TRUE)[2]
-})))
-
-mid_val <- median(unlist(lapply(speed.raster.list, FUN = function (x) {
-  median(values(x), na.rm = TRUE)
-})))
-
-rm(m2);rm(template_raster)
+low_val <- min(m1$speed, na.rm = TRUE)
 
 
 # POINTS BY SEASON MAPS-------------------------- 

@@ -7,37 +7,36 @@ source("Code/mt_segments2.R")
 ##---------------------------------------------------------------------------
 # SPEED MAP
 # Creating some objects to reference in speed map
-high_speed <- drop_units(range(m1$speed, na.rm = TRUE)[2])
-mid_speed <- drop_units(median(m1$speed, na.rm = TRUE))
-
-#tmap_mode("plot")
-#tmap_options(max.categories = mx.cat)
+high_speed <- range(m1$speed, na.rm = TRUE)[2]
+mid_speed <- median(m1$speed, na.rm = TRUE)
 
 # Creating list of maps of speed for all individuals
 speed_segmentsMAP <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
-  speed.list_sub <- speed.list[[i]]
+  
   bounds <- st_bbox(bbox.buf.list[[i]])
-  speed_segmentsMAP[[i]] <- tm_shape(hill_single_large, bbox = bounds,
-                                     raster.downsample = TRUE)+
-    tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
-    tm_shape(st_make_valid(bd)) + tm_borders() +
-    tm_shape(st_make_valid(speed.list_sub)) + tm_lines(col = "speed", style = "cont", 
-                                                       lwd = 2,
-                                                       title.col = "Speed km/hr",
-                                                       breaks = c(0,mid_speed,high_speed),
-                                                       palette = c("forestgreen","yellow","red"),
-                                                       legend.col.reverse = TRUE) +
-    tm_legend(position = c("right", "bottom"), 
-              frame = TRUE,
-              bg.color="white", legend.text.size = 0.5,
-              legend.title.size = 0.8) +
-    tm_layout(title = "Speed per Fix Interval", title.position = c("left", "top"),
-              title.size = 0.9)
+  speed.list_sub <- speed.list[[i]]
+  speed.list_sub <- st_transform(speed.list_sub, crs = 3857)
+  me.rast <- basemap_terra(bounds)
+  
+  speed_segmentsMAP[[i]]   <- ggplot() +
+    geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = speed.list_sub, aes(color = speed)) +
+    scale_color_gradientn(na.value = "transparent", 
+                         colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.8)) +
+    labs(color="Speed") + 
+    annotation_scale(location = "bl",
+                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
+    ggtitle("Track Speed") + 
+    theme(plot.title = element_text(size=10),
+          plot.margin = unit(c(0,0,0,0), "lines")) + 
+    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+          legend.key.height = unit(0.5, 'cm'), #change legend key height
+          legend.key.width = unit(0.5, 'cm'), #change legend key width
+          legend.title = element_text(size=6), #change legend title font size
+          legend.text = element_text(size=6)) #change legend text font size
+  
 }
 
-speed_segmentsMAP[[3]] # Change number in bracket to walk through each individual elephant's map
-
-rm(speed.list_sub);rm(bounds)
-
+speed_segmentsMAP[[1]] 

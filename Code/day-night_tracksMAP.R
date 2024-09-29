@@ -10,27 +10,29 @@ source("Code/mt_segments2.R")
 daynight_tracksMAP <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
-  speed.list_sub <- speed.list[[i]]
+  
   bounds <- st_bbox(bbox.buf.list[[i]])
-  daynight_tracksMAP[[i]] <- tm_shape(hill_single_large, bbox = bounds,
-                                       raster.downsample = TRUE)+
-    tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
-    tm_shape(st_make_valid(bd)) + tm_borders() +
-    tm_shape(st_make_valid(speed.list_sub)) + tm_lines(col = "day_night", style = "cat", 
-                                                       lwd = 2,
-                                                       title.col = "Day-Night Tracks",
-                                                       breaks = c("Day","Night"),
-                                                       palette = c("yellow","red"),
-                                                       legend.col.reverse = TRUE) +
-    tm_legend(position = c("right", "bottom"), 
-              frame = TRUE,
-              bg.color="white", legend.text.size = 0.5,
-              legend.title.size = 0.8) +
-    tm_layout(asp = 0, title = "Day vs Night Movements", title.position = c("left", "top"),
-              title.size = 0.9)
+  speed.list_sub <- speed.list[[i]]
+  speed.list_sub <- st_transform(speed.list_sub, crs = 3857)
+  me.rast <- basemap_terra(bounds)
+  
+  daynight_tracksMAP[[i]] <- ggplot() +
+    geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = speed.list_sub, aes(color = day_night), show.legend = "line") +
+    scale_color_manual(values = c(Day = "yellow", Night = "red")) +
+    labs(color="Day/Night") + 
+    annotation_scale(location = "bl",
+                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
+    ggtitle("Day/Night Tracks") + 
+    theme(plot.title = element_text(size=10),
+          plot.margin = unit(c(0,0,0,0), "lines")) +  
+    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+          legend.key.height = unit(0.5, 'cm'), #change legend key height
+          legend.key.width = unit(0.5, 'cm'), #change legend key width
+          legend.title = element_text(size=6), #change legend title font size
+          legend.text = element_text(size=6)) #change legend text font size
+  
 }
 
-daynight_tracksMAP[[3]] # Change number in bracket to walk through each individual elephant's map
-
-rm(speed.list_sub);rm(bounds)
+daynight_tracksMAP[[1]]
 

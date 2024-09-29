@@ -9,26 +9,26 @@ source("Code/mt_segments2.R")
 points_by_seasonMAP <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
+  
   m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
-  mt_track_id(m2) <- NULL # convert to just sf object
   bounds <- st_bbox(bbox.buf.list[[i]])
-  points_by_seasonMAP[[i]] <- tm_shape(hill_single_large, bbox = bounds,
-                                           raster.downsample = TRUE)+
-    tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
-    tm_shape(st_make_valid(bd)) + tm_borders() +
-    tm_shape(st_make_valid(m2)) + tm_dots(col = "season", 
-                                          size = 0.08, alpha = 0.5,
-                                          labels = c("Dry", "Wet"),
-                                          palette=c(wet='blue', dry='yellow'),
-                                          title = "Season") +
-    tm_legend(inner.margins=c(.02,.03, .02, .01), legend.outside = FALSE,
-              legend.position = c("right", "bottom"),
-              bg.color = "white", legend.text.size = 0.5,
-              legend.title.size = 0.8, frame = TRUE) +
-    tm_layout(asp = 0, title = "Fixes per Season", title.position = c("left", "top"),
-              title.size = 0.9)
+  me.rast <- basemap_terra(bounds)
+  
+  points_by_seasonMAP[[i]] <- ggplot() +
+    geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = m2, aes(color = season)) +
+    labs(color="Season") + 
+    annotation_scale(location = "bl",
+                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
+    ggtitle("Points by Season") + 
+    theme(plot.title = element_text(size=10),
+          plot.margin = unit(c(0,0,0,0), "lines")) + 
+    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+          legend.key.height = unit(0.5, 'cm'), #change legend key height
+          legend.key.width = unit(0.5, 'cm'), #change legend key width
+          legend.title = element_text(size=6), #change legend title font size
+          legend.text = element_text(size=6)) #change legend text font size
+  
 }
 
-points_by_seasonMAP[[3]] # Change number in bracket to walk through each individual elephant's map
-
-rm(m2);rm(bounds)
+points_by_seasonMAP[[1]]

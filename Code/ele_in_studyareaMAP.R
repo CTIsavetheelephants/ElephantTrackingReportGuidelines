@@ -21,10 +21,11 @@ ele_in_studyareaMAP <- list()
 for (i in 1:length(mt_track_data(m1)$name)) {
   m1_lines_sub <- m1_lines[i,]
   bounds <- st_bbox(box_buf_fr2)
-  ele_in_studyareaMAP[[i]] <- tm_shape(hill_single_large, bbox = bounds,
-                                       raster.downsample = TRUE)+
-    tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
-    tm_shape(st_make_valid(bd)) + tm_borders() +
+  me <- basemap_raster(bounds)
+  ele_in_studyareaMAP[[i]] <- tm_shape(me, bbox = bounds) +
+    tm_rgb() +
+    #tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
+    #tm_shape(bd) + tm_borders() +
     #tm_shape(bbox.buf.list[[i]]) + tm_borders(lwd = 3, col = "red") +
     tm_shape(st_make_valid(m1_lines_sub)) + tm_lines(col = "maroon") +
     tm_scale_bar(text.size = 0.6,just = 0, width = 0.2) +

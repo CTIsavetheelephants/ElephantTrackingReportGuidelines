@@ -8,52 +8,31 @@ source("Code/mcp.R")
 
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------
-# MCP MAPS
-
-mcp.list <- list()
-
-# Create a separate MCP for wet and dry months
-for (i in 1:1:length(mt_track_data(m1)$name)) {
-  m2.wet <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) %>%
-    filter(season == "wet")
-  m2.dry <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) %>% 
-    filter(season == "dry")
-  
-  m2.wet <- st_sf(mcp(m2.wet, percentile = 100))
-  st_geometry(m2.wet) <- "m2_geo"
-  m2.wet <- m2.wet %>% mutate(Season = "Wet")
-  m2.dry <- st_sf(mcp(m2.dry, percentile = 100)) 
-  st_geometry(m2.dry) <- "m2_geo"
-  m2.dry <- m2.dry %>% mutate(Season = "Dry")
-  
-  m2 <- rbind(m2.wet, m2.dry)
-  
-  mcp.list[[i]] <- m2
-  
-  # Extract x and y for plotting
-  #m2.mcp.dat <- data.frame(st_geometry(m2.mcp)[[1]][[1]]) %>% mutate(mcp = 1)
-}
-
 # Creating list of maps of MCPs for all individuals
 seasonal_mcpMAP <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
-  mcp.list_sub <- mcp.list[[i]]
+  
   bounds <- st_bbox(bbox.buf.list[[i]])
-  seasonal_mcpMAP[[i]] <- tm_shape(hill_single_large, bbox = bounds,
-                                       raster.downsample = TRUE)+
-    tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
-    tm_shape(st_make_valid(bd)) + tm_borders() +
-    tm_shape(st_make_valid(mcp.list_sub)) + tm_polygons(col = "Season", alpha = 0.5) +
-    tm_legend(position = c("right", "bottom"), 
-              frame = TRUE,
-              bg.color="white", legend.text.size = 0.5,
-              legend.title.size = 0.8) +
-    tm_layout(title = "Seasonal Home Range", title.position = c("left", "top"),
-              title.size = 0.9)
+  mcp.list_sub <- mcp.list[[i]]
+  me.rast <- basemap_terra(bounds)
+  
+  seasonal_mcpMAP[[i]] <- ggplot() +
+    geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = mcp.list_sub, aes(fill = Season, color = Season), alpha=0.2) +
+    labs(color="Season") + 
+    annotation_scale(location = "bl",
+                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
+    ggtitle("Seasonal Home Range") + 
+    theme(plot.title = element_text(size=10),
+          plot.margin = unit(c(0,0,0,0), "lines")) +  
+    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+          legend.key.height = unit(0.5, 'cm'), #change legend key height
+          legend.key.width = unit(0.5, 'cm'), #change legend key width
+          legend.title = element_text(size=6), #change legend title font size
+          legend.text = element_text(size=6)) #change legend text font size
+  
 }
 
-seasonal_mcpMAP[[3]] # Change number in bracket to walk through each individual elephant's map
-
-rm(m2.wet);rm(m2.dry);rm(m2);rm(mcp.list_sub);rm(bounds)
+seasonal_mcpMAP[[1]]
 
