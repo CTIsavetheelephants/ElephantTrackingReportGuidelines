@@ -16,9 +16,12 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   bounds <- st_bbox(bbox.buf.list[[i]])
   mcp.list_sub <- mcp.list[[i]]
   me.rast <- basemap_terra(bounds)
+  bd_crop <- st_crop(bd, bounds)
   
   seasonal_mcpMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = bd_crop, fill = NA) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     geom_sf(data = mcp.list_sub, aes(fill = Season, color = Season), alpha=0.2) +
     labs(color="Season") + 
     annotation_scale(location = "bl",

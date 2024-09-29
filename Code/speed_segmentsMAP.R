@@ -19,9 +19,12 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   speed.list_sub <- speed.list[[i]]
   speed.list_sub <- st_transform(speed.list_sub, crs = 3857)
   me.rast <- basemap_terra(bounds)
+  bd_crop <- st_crop(bd, bounds)
   
   speed_segmentsMAP[[i]]   <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = bd_crop, fill = NA) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     geom_sf(data = speed.list_sub, aes(color = speed)) +
     scale_color_gradientn(na.value = "transparent", 
                          colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.8)) +

@@ -119,6 +119,21 @@ for (i in 1:length(mt_track_data(m1)$name)){
 rm(m2)
 
 ##---------------------------------------------------------------------------
+# Load boundary layer - **change file path name to the location of your study area/boundary layer on your computer
+# The input file geodatabase
+egdb <- "C:/Users/angie/OneDrive/Desktop/AWA/STE/MyProject/MyProject.gdb"
+ssd0 <- st_read(dsn=egdb, layer="SSD_protectedareas0")
+ssd1 <- st_read(dsn=egdb, layer="SSD_protectedareas1")
+ssd2 <- st_read(dsn=egdb, layer="SSD_protectedareas2")
+ssd <- rbind(ssd0,ssd1,ssd2)
+
+unique(ssd$NAME)
+
+ssd <- ssd %>% mutate(NAME = ifelse(NAME == "Badingilo Extension", "Badingilo", NAME))
+
+# Projecting to UTMs
+bd <- ssd %>% st_transform(., crs = 4326)
+
 # Create bounding box around all of the data
 box_buf_fr <- st_bbox(m1) %>% 
   st_as_sfc() %>%

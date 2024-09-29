@@ -30,7 +30,7 @@ for (i in 1:1:length(mt_track_data(m1)$name)) {
 }
 
 
-plot(ud.list[[3]]) # visualize 
+plot(ud.list[[1]]) # visualize 
 
 
 # Creating list of maps of utilization distributions for all individuals
@@ -42,9 +42,12 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   ud.list_sub <- rast(ud.list[[i]])
   ud.list_sub <- crop(ud.list_sub, bounds)
   me.rast <- basemap_terra(bounds)
+  bd_crop <- st_crop(bd, bounds)
 
   utilization_distributionMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = bd_crop, fill = NA) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     geom_spatraster(data = ud.list_sub) +
     scale_fill_gradientn(na.value = "transparent", 
                          colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.5)) +

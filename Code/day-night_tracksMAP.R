@@ -15,9 +15,12 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   speed.list_sub <- speed.list[[i]]
   speed.list_sub <- st_transform(speed.list_sub, crs = 3857)
   me.rast <- basemap_terra(bounds)
+  bd_crop <- st_crop(bd, bounds)
   
   daynight_tracksMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = bd_crop, fill = NA) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     geom_sf(data = speed.list_sub, aes(color = day_night), show.legend = "line") +
     scale_color_manual(values = c(Day = "yellow", Night = "red")) +
     labs(color="Day/Night") + 

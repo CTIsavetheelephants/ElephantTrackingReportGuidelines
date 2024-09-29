@@ -13,9 +13,12 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
   bounds <- st_bbox(bbox.buf.list[[i]])
   me.rast <- basemap_terra(bounds)
+  bd_crop <- st_crop(bd, bounds)
   
   points_by_seasonMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = bd_crop, fill = NA) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     geom_sf(data = m2, aes(color = season)) +
     labs(color="Season") + 
     annotation_scale(location = "bl",

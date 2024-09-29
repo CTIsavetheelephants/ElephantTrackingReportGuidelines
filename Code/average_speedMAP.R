@@ -27,9 +27,12 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   speed.raster.list_sub <- crop(speed.raster.list[[i]], bounds)
   srlist <- project(speed.raster.list_sub, "epsg:3857")
   me.rast <- basemap_terra(bounds)
+  bd_crop <- st_crop(bd, bounds)
   
   average_speedMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = bd_crop, fill = NA) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     geom_spatraster(data = srlist) +
     scale_fill_gradientn(na.value = "transparent", 
                          colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.8)) +
