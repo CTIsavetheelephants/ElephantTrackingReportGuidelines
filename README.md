@@ -10,7 +10,7 @@
 ## Reporting Items at a Glance  
 > The table below itemises the 12 maps and summary tables used to visualise and examine elephant tracking data at each of four typical reporting stages. All of these items are described in detail in the next section.
 Inline-style:
-![alt text](https://github.com/CTIsavetheelephants/ElephantTrackingReportGuidelines/ReportingAtaglance.jpg)
+![alt text](ReportingAtaGlance.jpg "Reporting At A Glance")
 
 ## Detailed Description of Reporting Items  
 >
