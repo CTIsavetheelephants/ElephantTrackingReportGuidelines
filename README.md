@@ -8,18 +8,9 @@
 > **Download all scripts. You only need to run Mapbook_combining_MAPs.R as it sources all other scripts. If you run into errors on that, please go directly to the source code and run them line by line to find the cause.
 > 
 ## Reporting Items at a Glance  
->
-[logo]: https://github.com/CTIsavetheelephants/ElephantTrackingReportGuidelines/ReportingAtaglance.jpg
-[logo]
->Here's our logo (hover to see the title text):
-
-Inline-style: 
-![alt text](https://github.com/adam-p/markdown-here/raw/master/src/common/images/icon48.png "Logo Title Text 1")
-
-Reference-style: 
-![alt text][logo]
-
-[logo]: https://github.com/adam-p/markdown-here/raw/master/src/common/images/icon48.png "Logo Title Text 2"
+> The table below itemises the 12 maps and summary tables used to visualise and examine elephant tracking data at each of four typical reporting stages. All of these items are described in detail in the next section.
+Inline-style:
+![alt text](https://github.com/CTIsavetheelephants/ElephantTrackingReportGuidelines/ReportingAtaglance.jpg)
 
 ## Detailed Description of Reporting Items  
 >
