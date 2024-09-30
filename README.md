@@ -9,7 +9,7 @@
 > 
 ## Reporting Items at a Glance  
 >
-[logo]: https://github.com/CTIsavetheelephants/ElephantTrackingReportGuidelines/ReportingAtaglance.jpeg
+[logo]: https://github.com/CTIsavetheelephants/ElephantTrackingReportGuidelines/ReportingAtaglance.jpg
 [logo]
 >
 ## Detailed Description of Reporting Items  
