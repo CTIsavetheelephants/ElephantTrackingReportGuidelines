@@ -17,7 +17,7 @@
 > Below provides detailed descriptions of each reporting item outlined in the table above.
 >
 > **TABLE DOCUMENTING TOTAL NUMBER OF FIXES, DURATION, NUMBER OF INDIVIDUALS**
-> **Description:** A table summarising the number of GPS fixes and time period of data recorded for each individual.
+> > **Description:** A table summarising the number of GPS fixes and time period of data recorded for each individual.
 > **Importance:** This helps illustrate the size and length of the study as well as its overall impact in informing conservation. Small studies may have outsized impacts on conservation depending on the study area. They may also help funders see a need for continued/additional funding.
 > **Presentation:** The number of rows in the table should correspond to the number of individuals. There should be a columns for the individual name/id, number of GPS fixes, collar deployment date, first date examined in the report (called “start of reporting period”; will be different from deployment date for all but final reports), last date examined in the report (called “end of reporting period”), and number of days examined in report.
 >
@@ -65,5 +65,5 @@
 > **MAPBOOK FOR EACH INDIVIDUAL**
 > **Description:** A full MapBook is expected in a Final Project Report. The MapBook, as developed by Save the Elephants, is a visual summary of individual elephant movements, aimed at providing a concise but comprehensive overview of movements and ranging behaviour. The MapBook typically consists of four panels per individual elephant, with maps detailing overall tracks, home range (estimated by Kernel Density and Minimum Convex Polygon), speed map (along tracks), speed raster (pixels overlayed on tracks and colour-graded by speed), day/night tracks, seasonal tracks/home ranges (tracks colour-graded by season, or seasonal home ranges).
 > **Importance:** Provides a full picture of all available data for each individual elephant across the entire duration of the project.
-> **Protocol:** Mapbooks can be generated in GIS software or R. Example R code can be found in this code repository - follow the links provided in the repository’s landing page.
+> **Protocol:** Mapbooks can be generated in GIS software or R. [Example R code can be found in this code repository](Code/Mapbook_combining_MAPs.R)
 
