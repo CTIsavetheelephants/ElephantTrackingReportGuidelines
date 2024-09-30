@@ -2,40 +2,43 @@
 # For creating line segments for each consecutive pair of gps fixes
 source("Code/mt_segments2.R")
 
-##---------------------------------------------------------------------------
-box_buf_fr2 <- st_bbox(m1) %>% 
-  st_as_sfc() %>%
-  st_as_sf() %>% st_buffer(., dist = 5000)
-
 
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------
 # INDIVIDUAL ELEPHANT IN STUDY AREA MAP
 mx.cat <- length(mt_track_data(m1)$name)
-tmap_mode("plot")
-tmap_options(max.categories = mx.cat)
 
 # Creating list of maps identifying each individuals location in broader landscape
 ele_in_studyareaMAP <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
-  m1_lines_sub <- m1_lines[i,]
-  bounds <- st_bbox(box_buf_fr2)
-  me <- basemap_raster(bounds)
-  ele_in_studyareaMAP[[i]] <- tm_shape(me, bbox = bounds) +
-    tm_rgb() +
-    #tm_raster(palette = "-Greys", legend.show = FALSE, n = 10) + 
-    #tm_shape(bd) + tm_borders() +
-    #tm_shape(bbox.buf.list[[i]]) + tm_borders(lwd = 3, col = "red") +
-    tm_shape(st_make_valid(m1_lines_sub)) + tm_lines(col = "maroon") +
-    tm_scale_bar(text.size = 0.6,just = 0, width = 0.2) +
-    tm_compass(position = c("left", "bottom"), size = 1) +
-    tm_layout(asp = 0, title = ele_names[[i]], 
-              title.position = c("left", "top"),
-              title.size = 0.9)
-}
+  
+  bounds <- st_bbox(box_buf_move)
+  speed.list_sub <- speed.list[[i]]
+  speed.list_sub <- st_transform(speed.list_sub, crs = 3857)
+  me.rast <- basemap_terra(bounds)
+  bounds_ind <- bbox.buf.list[[i]]
+  #bd_crop <- st_crop(bd, bounds)
 
+  ele_in_studyareaMAP[[i]] <- ggplot() +
+    geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = speed.list_sub, color = "red") +
+    geom_sf(data = bounds_ind, color = "red", fill = NA, linewidth = 1) +
+    annotation_scale(location = "bl",
+                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
+    ggtitle(mt_track_data(m1)$name[[i]]) +
+    labs(fill = "Speed") + 
+    theme(plot.title = element_text(size=10),
+          plot.margin = unit(c(0,0,0,0), "lines")) + 
+    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+          legend.key.height = unit(0.5, 'cm'), #change legend key height
+          legend.key.width = unit(0.5, 'cm'), #change legend key width
+          legend.title = element_text(size=6), #change legend title font size
+          legend.text = element_text(size=6)) #change legend text font size
+  
+}
+    
+    
 ele_in_studyareaMAP[[3]] # Change number in bracket to walk through each individual elephant's map
 
-rm(m1_lines_sub);rm(bounds)
 

@@ -2,7 +2,7 @@
 ##---------------------------------------------------------------------------
 # AVERAGE SPEED PER GRID CELL MAPS
 template_raster_2 <- aggregate(template_raster, fact=5, fun = "mean") # Change the "fact" to increase or decrease grid cell size
-
+sf_use_s2(FALSE)
 
 speed.raster.list <- list()
 

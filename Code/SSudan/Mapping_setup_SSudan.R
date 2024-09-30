@@ -217,7 +217,7 @@ for (i in 1:1:length(mt_track_data(m1)$name)) {
   m2_spat_ud <- kernelUD(m2_spat, h = "href", extent = 0.5, grid = 300) # increase grid for finer resolution
   
   m2_spat_ud_rast <- raster(estUDm2spixdf(m2_spat_ud))
-  m2_spat_ud_rast[m2_spat_ud_rast < 0.00000000005] <- NA
+  m2_spat_ud_rast[m2_spat_ud_rast < 0.005] <- NA
   
   ud.list[[i]] <- m2_spat_ud_rast
 }

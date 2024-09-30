@@ -5,7 +5,7 @@ source("Code/SSudan/Mapping_setup_SSudan.R")
 # Now source the mapping scripts
 source("Code/average_speedMAP.R")
 source("Code/day-night_tracksMAP.R")
-source("Code/ele_in_studyareaMAP.R")
+#source("Code/ele_in_studyareaMAP.R")
 source("Code/points_by_seasonMAP.R")
 source("Code/seasonal_mcpMAP.R")
 source("Code/speed_segmentsMAP.R")
