@@ -2,6 +2,9 @@
 # For creating line segments for each consecutive pair of gps fixes
 source("Code/mt_segments2.R")
 
+# For initial coding and data setup
+source("Code/Mapping_setup.R") # For specific projects (e.g., South Sudan) that the CTI has coded, please see your project folder and source that Mapping setup script instead
+
 
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------

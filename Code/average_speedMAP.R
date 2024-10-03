@@ -1,9 +1,17 @@
+# Needed functions - **change the source script path name to location on your computer
+# For creating line segments for each consecutive pair of gps fixes
+source("Code/mt_segments2.R")
+
+# For initial coding and data setup
+source("Code/Mapping_setup.R") # For specific projects (e.g., South Sudan) that the CTI has coded, please see your project folder and source that Mapping setup script instead
+
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------
 # AVERAGE SPEED PER GRID CELL MAPS
 template_raster_2 <- aggregate(template_raster, fact=5, fun = "mean") # Change the "fact" to increase or decrease grid cell size
 sf_use_s2(FALSE)
 
+# Subsetting data by individual and rasterizing
 speed.raster.list <- list()
 
 for (i in 1:1:length(mt_track_data(m1)$name)) {

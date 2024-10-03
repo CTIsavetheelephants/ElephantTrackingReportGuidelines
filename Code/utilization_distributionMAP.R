@@ -2,12 +2,14 @@
 # For creating line segments for each consecutive pair of gps fixes
 source("Code/mt_segments2.R")
 
+source("Code/Mapping_setup.R") # For specific projects (e.g., South Sudan) that the CTI has coded, please see your project folder and source that Mapping setup script instead
+
 rescale <- function(x) (x-minmax(rast(x))[[1]])/(minmax(rast(x))[[2]] - minmax(rast(x))[[1]]) * 100
 
 #---------------------------------------------------------------------------
 #---------------------------------------------------------------------------
 # HOME RANGE/UTILIZATION DISTRIBUTION MAPS
-# Estimating home range using AKDE
+# Estimating home range using KDE
 ud.list <- list()
 
 for (i in 1:1:length(mt_track_data(m1)$name)) {

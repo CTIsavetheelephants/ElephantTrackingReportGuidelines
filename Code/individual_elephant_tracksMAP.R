@@ -1,0 +1,34 @@
+# Needed functions - **change the source script path name to location on your computer
+# For creating line segments for each consecutive pair of gps fixes
+source("Code/mt_segments2.R")
+
+# For initial coding and data setup
+source("Code/Mapping_setup.R") # For specific projects (e.g., South Sudan) that the CTI has coded, please see your project folder and source that Mapping setup script instead
+
+
+##---------------------------------------------------------------------------
+##---------------------------------------------------------------------------
+# Inidividual Elephant Tracks
+# Layers and basemaps
+bounds <- st_bbox(box_buf_fr)
+me.rast <- basemap_terra(bounds)
+bd_crop <- st_crop(bd, bounds)
+  
+individual_elephant_tracksMAP <- ggplot() +
+    geom_spatraster_rgb(data = me.rast) +
+    geom_sf(data = bd_crop, fill = NA) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
+    geom_sf(data = m1_lines, aes(color = name)) + # to subset to the first 2 individuals, subset m1_lines via m1_lines[c(1:2),]
+    labs(color="Elephant Name") + 
+    annotation_scale(location = "bl",
+                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
+    ggtitle("Track Speed") + 
+    theme(plot.title = element_text(size=10),
+          plot.margin = unit(c(0,0,0,0), "lines")) + 
+    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+          legend.key.height = unit(0.5, 'cm'), #change legend key height
+          legend.key.width = unit(0.5, 'cm'), #change legend key width
+          legend.title = element_text(size=6), #change legend title font size
+          legend.text = element_text(size=6)) #change legend text font size
+  
+individual_elephant_tracksMAP

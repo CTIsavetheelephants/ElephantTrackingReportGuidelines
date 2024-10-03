@@ -2,11 +2,14 @@
 # For creating line segments for each consecutive pair of gps fixes
 source("Code/mt_segments2.R")
 
+# For initial coding and data setup
+source("Code/Mapping_setup.R") # For specific projects (e.g., South Sudan) that the CTI has coded, please see your project folder and source that Mapping setup script instead
+
 
 ##---------------------------------------------------------------------------
 ##---------------------------------------------------------------------------
 # DAY-NIGHT TRACKS MAP
-# Creating list of maps of speed for all individuals
+# Creating list of maps of day/night tracks for all individuals
 daynight_tracksMAP <- list()
 
 for (i in 1:length(mt_track_data(m1)$name)) {
