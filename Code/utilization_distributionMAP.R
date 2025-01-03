@@ -59,6 +59,7 @@ for (i in 1:length(mt_track_data(m1)$name)) {
     ggtitle("Home Range") + 
     theme(plot.title = element_text(size=10),
           plot.margin = unit(c(0,0,0,0), "lines")) +  
+    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
     theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
           legend.key.height = unit(0.5, 'cm'), #change legend key height
           legend.key.width = unit(0.5, 'cm'), #change legend key width
