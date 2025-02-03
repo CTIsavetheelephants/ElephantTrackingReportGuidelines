@@ -4,26 +4,20 @@ library(move)
 library(move2)
 library(tidyverse)
 library(sf)
-library(RColorBrewer)
-library(classInt)
 library(amt)
 library(ggpubr)
 library(gridExtra)
 library(elevatr)
 library(ggplot2)
 library(raster)
-library(ggnewscale)
 library(tidyterra)
+library(maptiles)
 library(magrittr)
 library(units)
 library(lubridate)
 library(ggmap)
-library(viridis)
 library(OpenStreetMap)
-library(rnaturalearth)
 library(osmdata)
-library(tmap)
-library(tmaptools)
 library(basemaps)
 library(ggspatial)
 library(adehabitatHR)
@@ -55,7 +49,10 @@ head(ele_dataset)
 # and, in this example, a Kenya-specific UTM projection
 ele_dataset <- ele_dataset %>% st_as_sf(coords = c("X", "Y"), crs = 4326) %>%
   mutate(timestamp_corrected = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "Africa/Nairobi")) %>%
-  mutate(month = month(timestamp_corrected), day = day(timestamp_corrected)) 
+  mutate(month = month(timestamp_corrected), day = day(timestamp_corrected)) %>%
+  mutate(lon = st_coordinates(.)[,1], lat = st_coordinates(.)[,2]) %>%
+  st_transform(., crs = 3857) %>% 
+  dplyr::arrange(name, timestamp_corrected)
 head(ele_dataset)
 range(ele_dataset$timestamp_corrected) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
 #mapview(ele_dataset)
@@ -67,7 +64,7 @@ ele_names <- sort(unique(ele_dataset$name))
 m1 <- mt_as_move2(ele_dataset, 
                   time_column = "timestamp_corrected", 
                   track_id_column = "name" ) |>
-  sf::st_set_crs(4326)
+  sf::st_set_crs(3857)
 
 # Calculating movement speed and displacement distances
 m1 %<>% mutate(speed = mt_speed(.), displacement = c(st_distance(
@@ -94,7 +91,7 @@ season_defs <- as.POSIXct(c("2023-11-13 23:59:59","2023-12-19 00:00:00","2024-04
 # Creating season and day/night columns
 m1 %<>% mutate(season = ifelse(timestamp_corrected < season_defs[[1]] | timestamp_corrected > season_defs[[2]] & timestamp_corrected < season_defs[[3]], "dry", "wet"), # multiple wet seasons
          time_numeric = as.numeric(format(timestamp_corrected, "%H%M"))) %>%
-  mutate(day_night = ifelse(time_numeric < 530 | time_numeric > 2000, "Night", "Day"))
+  mutate(day_night = ifelse(time_numeric < 600 | time_numeric > 1800, "Night", "Day"))
 head(m1)
 
 # Convert each individual to a line
@@ -132,35 +129,41 @@ unique(ssd$NAME)
 ssd <- ssd %>% mutate(NAME = ifelse(NAME == "Badingilo Extension", "Badingilo", NAME))
 
 # Projecting to UTMs
-bd <- ssd %>% st_transform(., crs = 4326)
+bd <- ssd %>% st_transform(., crs = 3857)
 
-# Create bounding box around all of the data
-box_buf_fr <- st_bbox(m1) %>% 
+# Create bounding box around the boundary layer
+box_buf_fr <- st_bbox(bd) %>% # This creates a bounding box object, but this object is hard to work with
+  st_as_sfc() %>% # have to first convert it to an sfc, which is simple spatial object
+  st_as_sf() %>% st_buffer(., dist = 30000) # This finally converts to an sf object, and then buffers it by 30 km, but this can be changed
+#plot(box_buf_fr) # Un-comment to take a look at it
+
+# Create bounding box around all of the tracking data
+box_buf_move <- st_bbox(m1) %>% 
   st_as_sfc() %>%
-  st_as_sf() %>% st_buffer(., dist = 50000)
-#plot(box_buf_fr)
+  st_as_sf() 
 
 
-##---------------------------------------------------------------------------
-# Creating individual boundary boxes
+# Creating individual boundary boxes. First, creating a list to hold each bounding box. 
 bbox.buf.list <- list()
 
-for (i in 1:length(mt_track_data(m1)$name)) {
-  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
+for (i in 1:length(ele_names)) {
+  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) 
   bbox.buf.list[[i]] <- st_bbox(m2) %>% 
     st_as_sfc() %>%
-    st_as_sf() %>% st_buffer(., dist = 30000)
+    st_as_sf() %>% st_buffer(., dist = 10000) # this buffer size can be adjusted based on the look of your maps
 }
 
 rm(m2)
 
+
 ##---------------------------------------------------------------------------
-# Creating empty raster
-template_raster <- rast(ext(box_buf_fr), nrows = 1000, ncol = 1000)
-crs(template_raster) <- crs(m1)
-values(template_raster) <- 0
-names(template_raster) <- "layer"
-#plot(template_raster)
+# Creating empty raster for use in maps like the average speed map
+template_raster <- rast(ext(box_buf_fr), nrows = 1000, ncol = 1000) # may need to adjust number of rows and columns
+crs(template_raster) <- crs(m1) # Setting the coordinate reference system to the same as our tracking data
+values(template_raster) <- 0 # Setting raster values to zero
+names(template_raster) <- "layer" # Renaming the raster's name to be able to refer to it later if needed (good practice)
+#plot(template_raster) # Un-comment this to take a look
+template_raster # to see the raster's parameters
 
 
 # items needed for-------------------------------------------------------------- 
@@ -168,30 +171,29 @@ names(template_raster) <- "layer"
 #NA
 
 # SPEED MAP-------------------------- 
-# Creating some objects to reference in speed map
 #NA
 
 # DAY-NIGHT TRACKS MAP-------------------------- 
 #NA
 
-# MCP MAPS-------------------------- 
-mcp.list <- list()
+# Seasonal MCP MAPS-------------------------- 
+mcp.list <- list() # Create a list to hold seasonal mcp info for each individual
 
 # Create a separate MCP for wet and dry months
-for (i in 1:1:length(mt_track_data(m1)$name)) {
+for (i in 1:length(ele_names)) {
   m2.wet <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) %>%
-    filter(season == "wet")
+    filter(season == "wet") # Filtering for wet season tracks
   m2.dry <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) %>% 
-    filter(season == "dry")
+    filter(season == "dry") # Filtering for dry season tracks
   
-  m2.wet <- st_sf(mcp(m2.wet, percentile = 100))
-  st_geometry(m2.wet) <- "m2_geo"
-  m2.wet <- m2.wet %>% mutate(Season = "Wet")
+  m2.wet <- st_sf(mcp(m2.wet, percentile = 100)) # Use the mcp function sourced at the top of this script, and convert it to an sf object
+  st_geometry(m2.wet) <- "m2_geo" # Rename the geometry column so we can refer to it later if needed
+  m2.wet <- m2.wet %>% mutate(Season = "Wet") # Creating a new column called Season, and entering "wet" as the values
   m2.dry <- st_sf(mcp(m2.dry, percentile = 100)) 
-  st_geometry(m2.dry) <- "m2_geo"
-  m2.dry <- m2.dry %>% mutate(Season = "Dry")
+  st_geometry(m2.dry) <- "m2_geo" # Rename the geometry column so we can refer to it later if needed
+  m2.dry <- m2.dry %>% mutate(Season = "Dry") # Creating a new column called Season, and entering "Dry" as the values
   
-  m2 <- rbind(m2.wet, m2.dry)
+  m2 <- rbind(m2.wet, m2.dry) # Combining these two objects into one
   
   mcp.list[[i]] <- m2
   
@@ -199,34 +201,14 @@ for (i in 1:1:length(mt_track_data(m1)$name)) {
   #m2.mcp.dat <- data.frame(st_geometry(m2.mcp)[[1]][[1]]) %>% mutate(mcp = 1)
 }
 
-rm(m2.wet);rm(m2.dry);rm(m2)
+rm(m2.wet);rm(m2.dry);rm(m2) # Removing the objects we no longer need
 
 
 # HOME RANGE/UTILIZATION DISTRIBUTION MAPS-------------------------- 
-# Estimating home range using AKDE
-ud.list <- list()
-
-for (i in 1:1:length(mt_track_data(m1)$name)) {
-  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
-  mt_track_id(m2) <- NULL # converts to just an sf object
-  m2 <- m2 %>% mutate(name = sort(mt_track_data(m1)$name)[i]) # have to add individual id back in
-  
-  # First: Kernel home range for each individual
-  m2_spat <- as(m2, "Spatial") # first convert to spatialpointsdataframe to use kernelUD
-  m2_spat <- m2_spat[,"name"] # including only unique id
-  m2_spat_ud <- kernelUD(m2_spat, h = "href", extent = 0.5, grid = 300) # increase grid for finer resolution
-  
-  m2_spat_ud_rast <- raster(estUDm2spixdf(m2_spat_ud))
-  m2_spat_ud_rast[m2_spat_ud_rast < 0.005] <- NA
-  
-  ud.list[[i]] <- m2_spat_ud_rast
-}
-
-rm(m2_spat);rm(m2);rm(m2_spat_ud);rm(m2_spat_ud_rast)
-
+#NA
 
 # AVERAGE SPEED PER GRID CELL MAPS-------------------------- 
-# Creating some objects to reference in speed map
+# 
 high_val <- max(m1$speed, na.rm = TRUE)
 
 mid_val <- median(m1$speed, na.rm = TRUE)
@@ -236,4 +218,5 @@ low_val <- min(m1$speed, na.rm = TRUE)
 
 # POINTS BY SEASON MAPS-------------------------- 
 #NA
+
 

@@ -52,8 +52,8 @@ sf_use_s2(FALSE)
 point.dens <- terra::rasterize(vect(m1), template_raster_2, fun = "sum", background = NA)
   
 # Layers and basemaps
-bounds <- st_bbox(box_buf_fr)
-me.rast <- basemap_terra(bounds)
+bounds <- st_bbox(box_buf_move)
+me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = 11)
 bd_crop <- st_crop(bd, bounds)
   
 population_heatMAP <- ggplot() +
@@ -61,20 +61,23 @@ population_heatMAP <- ggplot() +
     geom_sf(data = bd_crop, fill = NA) +
     geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     geom_spatraster(data = point.dens) +
+    coord_sf(crs = 3857) +
     scale_fill_gradientn(na.value = "transparent", 
                          colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.8)) +
     annotation_scale(location = "bl",
                      pad_x = unit(2.5, "cm"), width_hint = 0.2) +
-    ggtitle("Average Speed") +
-    labs(fill = "Speed") + 
-    theme(plot.title = element_text(size=10),
-          plot.margin = unit(c(0,0,0,0), "lines")) + 
+    ggtitle("Population Heatmap") +
+    labs(fill = "Intensity") + 
+  theme_classic() +
+  theme(plot.title = element_text(size=10, margin=margin(0,0,-5,10))) + 
   theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
-          legend.key.height = unit(0.5, 'cm'), #change legend key height
-          legend.key.width = unit(0.5, 'cm'), #change legend key width
-          legend.title = element_text(size=6), #change legend title font size
-          legend.text = element_text(size=6)) #change legend text font size 
+  theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
+        legend.key.height = unit(0.5, 'cm'), #change legend key height
+        legend.key.width = unit(0.5, 'cm'), #change legend key width
+        legend.title = element_text(size=8), #change legend title font size
+        legend.text = element_text(size=6),
+        legend.margin=margin(0,0,0,0),
+        legend.box.margin=margin(0,10,0,-10))
   
 population_heatMAP
 
