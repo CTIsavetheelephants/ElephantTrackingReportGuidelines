@@ -150,7 +150,7 @@ for (i in 1:length(ele_names)) {
   m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) 
   bbox.buf.list[[i]] <- st_bbox(m2) %>% 
     st_as_sfc() %>%
-    st_as_sf() %>% st_buffer(., dist = 10000) # this buffer size can be adjusted based on the look of your maps
+    st_as_sf() %>% st_buffer(., dist = 5000) # this buffer size can be adjusted based on the look of your maps
 }
 
 rm(m2)
