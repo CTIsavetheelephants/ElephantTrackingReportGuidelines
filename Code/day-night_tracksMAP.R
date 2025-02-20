@@ -20,7 +20,8 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   daynight_tracksMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
     #geom_sf(data = bd_crop, fill = NA) +
-    geom_sf(data = speed.list_sub, aes(color = day_night), show.legend = "line") +
+    geom_sf(data = speed.list_sub, aes(color = day_night), show.legend = "line", 
+            size = 0.3, alpha = 0.5) +
     geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     coord_sf(crs = 3857) +
     scale_color_manual(values = c(Day = "yellow", Night = "red")) +

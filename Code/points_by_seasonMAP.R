@@ -18,7 +18,7 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   points_by_seasonMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
     #geom_sf(data = bd_crop, fill = NA) +
-    geom_sf(data = m2, aes(color = season), alpha = 0.2) +
+    geom_sf(data = m2, aes(color = season), alpha = 0.5, shape = 20, size = 0.8) +
     geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     coord_sf(crs = 3857) +
     labs(color="Season") + 

@@ -24,7 +24,7 @@ for (i in 1:length(mt_track_data(m1)$name)) {
   speed_segmentsMAP[[i]]   <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
     #geom_sf(data = bd_crop, fill = NA) +
-    geom_sf(data = speed.list_sub, aes(color = speed)) +
+    geom_sf(data = speed.list_sub, aes(color = speed), size = 0.3, alpha = 0.5) +
     geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
     coord_sf(crs = 3857) +
     scale_color_gradientn(na.value = "transparent", 
