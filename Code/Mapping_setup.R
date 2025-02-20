@@ -69,10 +69,12 @@ m1 <- mt_as_move2(ele_dataset,
   sf::st_set_crs(3857) # Ensuring the crs is set (I like to have redundancies)
 
 # Calculating movement speed and displacement distances
-m1 %<>% mutate(speed = mt_speed(.), displacement = c(st_distance(
+m1 %<>% group_by(mt_track_id()) %>%
+  mutate(speed = mt_speed(.), displacement = c(st_distance(
   !!!syms(attr(., "sf_column")),
   (!!!syms(attr(., "sf_column")))[row_number() == 1]))) %>%
-  mutate(x = st_coordinates(m1)[,1], y = st_coordinates(m1)[,2]) # now adding in x, y coord columns to reference later
+  mutate(x = st_coordinates(m1)[,1], y = st_coordinates(m1)[,2]) %>% # now adding in x, y coord columns to reference later
+  ungroup()
 
 # This is a gutcheck to make sure that the number of NAs equals number of individuals.
 # NAs occur because speed cannot be calculated for the last datapoint

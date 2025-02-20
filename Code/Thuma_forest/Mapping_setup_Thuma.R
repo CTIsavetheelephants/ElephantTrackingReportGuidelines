@@ -53,6 +53,9 @@ head(ele_dataset)
 range(ele_dataset$timestamp_corrected) # "2023-12-01 06:00:06 EAT" "2024-02-26 05:50:06 EAT"
 #mapview(ele_dataset)
 
+ele_dataset_sum <- ele_dataset %>% group_by(name) %>%
+  summarise(start_date = first(timestamp_corrected), end_date = last(timestamp_corrected))
+
 n_ele <- length(unique(ele_dataset$name))
 ele_names <- sort(unique(ele_dataset$name))
 
