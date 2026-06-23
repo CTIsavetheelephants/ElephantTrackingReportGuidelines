@@ -23,10 +23,11 @@ for (i in seq_along(ele_names)) {
     mutate(name = ele_names[i])
 
   m2_spat    <- as(m2, "Spatial")[, "name"]
-  m2_ud      <- kernelUD(m2_spat, h = "href", extent = 0.5, grid = 100)
+  m2_ud      <- kernelUD(m2_spat, h = "href", extent = 2, grid = 200)
 
   # Convert to terra raster; remove near-zero edge values before rescaling
   ud_rast    <- rast(raster(estUDm2spixdf(m2_ud)))
+  crs(ud_rast) <- paste0("EPSG:", local_crs)
   ud_rast[ud_rast < 1e-12] <- NA
   ud_rast    <- rescale_raster(ud_rast)
   names(ud_rast) <- "layer"
@@ -49,16 +50,21 @@ for (i in seq_along(ele_names)) {
   utilization_distributionMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
     geom_spatraster(data = ud_sub) +
-    geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.4) +
-    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2, color = "grey20") +
-    coord_sf(crs = local_crs, xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
+    geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.2) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 1.5, color = "grey20") +
+    coord_sf(crs = local_crs, datum = sf::st_crs(4326), xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
     scale_fill_gradientn(
-      colours  = alpha(c("green", "yellow", "red"), 0.75),
+      colours  = alpha(c("#52A863", "yellow", "red"), 0.75),
       name     = "Intensity\nof Use",
       na.value = "transparent"
     ) +
     ggtitle("Intensity of Use") +
     map_scalebar + map_northarrow + map_theme
+
+  ggsave(
+    filename = paste0("Outputs/", ele_names[[i]], "_intensity_of_use.png"),
+    plot = utilization_distributionMAP[[i]], height = 6, width = 6, dpi = 300
+  )
 
 }
 

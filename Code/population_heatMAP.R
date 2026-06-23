@@ -19,13 +19,11 @@ bd_crop <- st_filter(bd, st_as_sfc(st_bbox(bounds)))
 population_heatMAP <- ggplot() +
   geom_spatraster_rgb(data = me.rast) +
   geom_spatraster(data = point_density) +
-  geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.4) +
-  geom_sf_text(data = bd_crop, aes(label = NAME), size = 2, color = "grey20") +
-  coord_sf(crs = local_crs, xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
-  scale_fill_viridis_c(
-    option   = "magma",
-    direction = -1,
-    alpha    = 0.8,
+  geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.2) +
+  geom_sf_text(data = bd_crop, aes(label = NAME), size = 1.5, color = "grey20") +
+  coord_sf(crs = local_crs, datum = sf::st_crs(4326), xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
+  scale_fill_gradientn(
+    colours  = alpha(c("#52A863", "yellow", "red"), 0.8),
     name     = "Fix\nCount",
     na.value = "transparent"
   ) +
@@ -33,3 +31,8 @@ population_heatMAP <- ggplot() +
   map_scalebar + map_northarrow + map_theme
 
 population_heatMAP
+
+ggsave(
+  filename = "Outputs/population_heatmap.png",
+  plot = population_heatMAP, height = 7, width = 8, dpi = 300
+)

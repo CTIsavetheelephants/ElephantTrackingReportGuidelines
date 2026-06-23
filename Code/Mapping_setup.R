@@ -69,8 +69,9 @@ source("Code/mcp.R")
 map_theme <- theme_classic() +
   theme(
     plot.title        = element_text(size = 9, face = "bold", margin = margin(0, 0, 4, 0)),
-    axis.text.x       = element_text(angle = 45, hjust = 1, size = 7),
-    axis.text.y       = element_text(size = 7),
+    axis.text.x       = element_text(angle = 45, hjust = 1, size = 6),
+    axis.text.y       = element_text(size = 6),
+    axis.title        = element_blank(),
     legend.key.size   = unit(0.45, "cm"),
     legend.title      = element_text(size = 8, face = "bold"),
     legend.text       = element_text(size = 7),
