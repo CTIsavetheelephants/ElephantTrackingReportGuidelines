@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## AVERAGE SPEED PER GRID CELL MAP
 ## Rasterizes GPS fixes onto a coarsened grid and colors each cell by the
@@ -41,7 +43,7 @@ for (i in seq_along(ele_names)) {
       alpha    = 0.85
     ) +
     ggtitle("Average Speed per Grid Cell") +
-    map_scalebar + map_northarrow + map_theme
+    map_scalebar + map_northarrow + map_axes + map_theme
 
   ggsave(
     filename = paste0("Outputs/", ele_names[[i]], "_average_speed.png"),

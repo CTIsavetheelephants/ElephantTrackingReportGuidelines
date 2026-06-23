@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## HISTORICAL VS. CURRENT TRACKS MAP
 ## Colors track segments by whether they fall before or after the cutoff date
@@ -26,7 +28,7 @@ historicalvscurrent_tracksMAP <- ggplot() +
   scale_color_manual(values = c(Historical = "#9B9B9B", Current = "#E84040")) +
   labs(color = "Period") +
   ggtitle("Historical vs. Current Tracks") +
-  map_scalebar + map_northarrow + map_theme
+  map_scalebar + map_northarrow + map_axes + map_theme
 
 historicalvscurrent_tracksMAP
 

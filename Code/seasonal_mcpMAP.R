@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## SEASONAL MCP MAP
 ## Plots the 100th-percentile minimum convex polygon (MCP) for wet and dry
@@ -25,7 +27,7 @@ for (i in seq_along(ele_names)) {
     guides(color = "none") +  # suppress duplicate legend; fill legend is sufficient
     labs(fill = "Season") +
     ggtitle("Seasonal Home Range (MCP)") +
-    map_scalebar + map_northarrow + map_theme
+    map_scalebar + map_northarrow + map_axes + map_theme
 
   ggsave(
     filename = paste0("Outputs/", ele_names[[i]], "_seasonal_mcp.png"),

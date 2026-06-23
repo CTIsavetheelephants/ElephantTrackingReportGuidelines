@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## UTILIZATION DISTRIBUTION (KDE HOME RANGE) MAP
 ## Estimates a kernel density home range for each individual using bandwidth
@@ -59,7 +61,7 @@ for (i in seq_along(ele_names)) {
       na.value = "transparent"
     ) +
     ggtitle("Intensity of Use") +
-    map_scalebar + map_northarrow + map_theme
+    map_scalebar + map_northarrow + map_axes + map_theme
 
   ggsave(
     filename = paste0("Outputs/", ele_names[[i]], "_intensity_of_use.png"),

@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## TRACKS BY SEX MAP
 ## Shows all elephants' full trajectories colored by sex. Requires a "sex"
@@ -25,7 +27,7 @@ sex_tracksMAP <- ggplot() +
   coord_sf(crs = local_crs, datum = sf::st_crs(4326), xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
   labs(color = "Sex") +
   ggtitle("Tracks by Sex") +
-  map_scalebar + map_northarrow + map_theme
+  map_scalebar + map_northarrow + map_axes + map_theme
 
 sex_tracksMAP
 

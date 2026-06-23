@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## INDIVIDUAL IN STUDY AREA MAP
 ## Shows each elephant's tracks within the full study area extent, with a
@@ -22,7 +24,7 @@ for (i in seq_along(ele_names)) {
     geom_sf(data = ind_bbox, color = "#E84040", fill = NA, linewidth = 0.6) +
     coord_sf(crs = local_crs, datum = sf::st_crs(4326), xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
     ggtitle(ele_names[[i]]) +
-    map_scalebar + map_northarrow + map_theme
+    map_scalebar + map_northarrow + map_axes + map_theme
 
   ggsave(
     filename = paste0("Outputs/", ele_names[[i]], "_in_studyarea.png"),

@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## DAY / NIGHT TRACKS MAP
 ## Colors each track segment by whether the fix was recorded during the day
@@ -27,7 +29,7 @@ for (i in seq_along(ele_names)) {
       values = c(Day = "#FFB300", Night = "#1B2A6B")
     ) +
     ggtitle("Day / Night Tracks") +
-    map_scalebar + map_northarrow + map_theme
+    map_scalebar + map_northarrow + map_axes + map_theme
 
   ggsave(
     filename = paste0("Outputs/", ele_names[[i]], "_daynight_tracks.png"),

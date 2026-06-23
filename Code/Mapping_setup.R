@@ -85,6 +85,12 @@ map_scalebar <- annotation_scale(
 
 map_northarrow <- NULL
 
+# Axis tick formatters: 2 decimal degrees, e.g. "36.85°"
+map_axes <- list(
+  scale_x_continuous(labels = function(x) sprintf("%.2f°", x)),
+  scale_y_continuous(labels = function(x) sprintf("%.2f°", x))
+)
+
 ##===========================================================================##
 ## LOAD AND PREPARE MOVEMENT DATA                                             ##
 ##===========================================================================##

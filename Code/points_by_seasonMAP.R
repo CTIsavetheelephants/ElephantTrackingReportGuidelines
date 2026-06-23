@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## POINTS BY SEASON MAP
 ## Plots each GPS fix as a point colored by season (Wet / Dry), using the
@@ -25,7 +27,7 @@ for (i in seq_along(ele_names)) {
       values = c(Wet = "#3498DB", Dry = "#E67E22")
     ) +
     ggtitle("Points by Season") +
-    map_scalebar + map_northarrow + map_theme
+    map_scalebar + map_northarrow + map_axes + map_theme
 
   ggsave(
     filename = paste0("Outputs/", ele_names[[i]], "_points_by_season.png"),

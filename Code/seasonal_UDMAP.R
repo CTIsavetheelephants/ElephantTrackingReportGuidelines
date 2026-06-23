@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## SEASONAL KDE HOME RANGE MAP
 ## Estimates a 90% kernel density home range polygon separately for wet and
@@ -48,7 +50,7 @@ for (i in seq_along(ele_names)) {
     scale_fill_manual(values = c(Wet = "#3498DB", Dry = "#E67E22")) +
     labs(fill = "Season") +
     ggtitle("Seasonal Home Range (90% KDE)") +
-    map_scalebar + map_northarrow + map_theme
+    map_scalebar + map_northarrow + map_axes + map_theme
 
   ggsave(
     filename = paste0("Outputs/", ele_names[[i]], "_seasonal_UD.png"),

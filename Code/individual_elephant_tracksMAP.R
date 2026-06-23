@@ -1,3 +1,5 @@
+source("Code/Mapping_setup.R")
+
 ##===========================================================================##
 ## INDIVIDUAL ELEPHANT TRACKS MAP
 ## Shows all elephants' full trajectories on a single map, colored by
@@ -18,7 +20,7 @@ individual_elephant_tracksMAP <- ggplot() +
   coord_sf(crs = local_crs, datum = sf::st_crs(4326), xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
   labs(color = "Individual") +
   ggtitle("Tracks by Individual") +
-  map_scalebar + map_northarrow + map_theme
+  map_scalebar + map_northarrow + map_axes + map_theme
 
 individual_elephant_tracksMAP
 
