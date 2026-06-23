@@ -1,228 +1,211 @@
-library(sp)
-library(terra)
-library(move)
+##===========================================================================##
+## USER CONFIGURATION                                                         ##
+## Edit the values in this block to match your project before running        ##
+##===========================================================================##
+
+movement_file     <- "C:/Users/angie/OneDrive/Documents/GitHub/STE/ElephantTrackingReportGuidelines_old/Data/Movementdata/Samburu_Feb2024.csv"               # GPS collar CSV
+boundary_file     <- "C:/Users/angie/OneDrive/Documents/GitHub/STE/ElephantTrackingReportGuidelines_old/Data/Mapdata/Ewaso/property_boundary_gcs_wgs84.shp"  # study area boundary
+
+local_timezone    <- "Africa/Nairobi"  # see OlsonNames() for valid strings
+local_crs         <- 3857             # projected CRS (Web Mercator works globally)
+utm_crs           <- 32637            # UTM zone EPSG for your area (used in animations)
+
+# Months classified as dry season (remaining months are wet)
+dry_months <- c(1, 2, 11, 12)
+
+# Day/night thresholds as 24-hr numerics (e.g. 530 = 05:30, 2000 = 20:00)
+day_start <- 530
+day_end   <- 2000
+
+# Tracks recorded before this date are labelled "Historical"; after = "Current"
+historical_cutoff <- as.POSIXct("2025-01-01 23:59:59", tz = local_timezone)
+
+# Buffer distances in meters
+boundary_buffer   <- 30000  # around the study-area boundary (for population maps)
+individual_buffer <- 10000  # around each individual's tracks (for individual maps)
+
+# Raster template resolution; increase for finer detail (but slower processing)
+raster_res <- 1000
+
+# Basemap zoom level: 10 = regional, 11 = local, 12 = detailed (higher = slower)
+zoom_level <- 11
+
+##===========================================================================##
+## LIBRARIES                                                                  ##
+##===========================================================================##
+
 library(move2)
-library(tidyverse)
 library(sf)
-library(amt)
-library(ggpubr)
-library(gridExtra)
-library(elevatr)
-library(ggplot2)
-library(raster)
-library(tidyterra)
-library(maptiles)
+library(terra)
+library(raster)       # needed for kernelUD raster conversion
+library(sp)           # needed for as(x, "Spatial") in KDE scripts
+library(adehabitatHR) # kernelUD, getverticeshr
+library(tidyverse)
 library(magrittr)
 library(units)
 library(lubridate)
-library(ggmap)
-library(OpenStreetMap)
-library(osmdata)
-library(basemaps)
-library(ggspatial)
-library(adehabitatHR)
-library(gridExtra)
-library(ggmap)
+library(maptiles)     # get_tiles() for OSM basemaps
+library(tidyterra)    # geom_spatraster, geom_spatraster_rgb
+library(ggspatial)    # annotation_scale, annotation_north_arrow
+library(ggpubr)       # ggarrange for mapbooks
 
-# Needed functions - **change the source script path name to location on your computer
-# For creating line segments for each consecutive pair of gps fixes
+sf_use_s2(FALSE) # avoids spherical geometry errors in some crop/buffer operations
+
+# Create Outputs folder if it doesn't exist (ignored by git)
+dir.create("Outputs", showWarnings = FALSE)
+
+##===========================================================================##
+## HELPER FUNCTIONS                                                           ##
+##===========================================================================##
+
 source("Code/mt_segments2.R")
-
-# For generating MCPs
 source("Code/mcp.R")
 
-set_defaults(map_service = "osm", map_type = "streets")
+##===========================================================================##
+## SHARED MAP ELEMENTS                                                        ##
+## These objects are added to every map for consistent styling               ##
+##===========================================================================##
 
-##---------------------------------------------------------------------------
-##---------------------------------------------------------------------------
-#**SET UP FOR MAPPING
-##---------------------------------------------------------------------------
-##---------------------------------------------------------------------------
-# Load movement dataset - **change dataset file path name to location on your computer
-ele_dataset <- read.csv("Data/Movementdata/Samburu_Feb2024.csv", header = TRUE)
+map_theme <- theme_classic() +
+  theme(
+    plot.title        = element_text(size = 9, face = "bold", margin = margin(0, 0, 4, 0)),
+    axis.text.x       = element_text(angle = 45, hjust = 1, size = 7),
+    axis.text.y       = element_text(size = 7),
+    legend.key.size   = unit(0.45, "cm"),
+    legend.title      = element_text(size = 8, face = "bold"),
+    legend.text       = element_text(size = 7),
+    legend.margin     = margin(0, 0, 0, 0),
+    legend.box.margin = margin(0, 8, 0, -8)
+  )
 
-# This may need adjusting based on datasets loaded. To read in the coordinates from the above
-# dataset, we use wkt, but your specific dataset may require a different way of loading these.
-# A common way is to use coords = c("x", "y") in the place of wkt = "geometry".
-# This code is also meant to convert to local time, and, in this example, 
-# a Kenya-specific UTM projection. Change the second crs below to your specific location, 
-# as well as the time_corrected.
-ele_dataset <- ele_dataset %>% st_as_sf(wkt = "geometry", crs = 4326) %>%
-  mutate(timestamp_gmt = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "GMT")) %>%
-  mutate(timestamp_corrected = with_tz(timestamp_gmt, "Africa/Nairobi")) %>% 
-  mutate(lon = st_coordinates(.)[,1], lat = st_coordinates(.)[,2]) %>%
-  st_transform(., crs = 3857) %>% 
-  dplyr::arrange(name, timestamp_corrected)
-head(ele_dataset)
-range(ele_dataset$timestamp_corrected) # Should be in WAT
-#mapview(ele_dataset) # this is for viewing the data in mapview, an interactive mapping package
+map_scalebar <- annotation_scale(
+  location = "bl", pad_x = unit(2, "cm"), width_hint = 0.2
+)
 
-# Creating a couple standard objects
-n_ele <- length(unique(ele_dataset$name))
+map_northarrow <- NULL
+
+##===========================================================================##
+## LOAD AND PREPARE MOVEMENT DATA                                             ##
+##===========================================================================##
+
+ele_dataset <- read.csv(movement_file, header = TRUE)
+
+# Convert to sf, correct timezone, and project.
+# If your data uses x/y columns instead of WKT geometry, replace
+# wkt = "geometry" with coords = c("x_column_name", "y_column_name").
+ele_dataset <- ele_dataset %>%
+  st_as_sf(wkt = "geometry", crs = 4326) %>%
+  mutate(
+    timestamp_gmt       = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "GMT"),
+    timestamp_corrected = with_tz(timestamp_gmt, local_timezone),
+    lon = st_coordinates(.)[, 1],
+    lat = st_coordinates(.)[, 2]
+  ) %>%
+  st_transform(crs = local_crs) %>%
+  arrange(name, timestamp_corrected)
+
+n_ele     <- length(unique(ele_dataset$name))
 ele_names <- sort(unique(ele_dataset$name))
-ele_names
 
-# Convert movement data to a move2 object for calculating speed and net displacement
-m1 <- mt_as_move2(ele_dataset, 
-                  time_column = "timestamp_corrected", 
-                  track_id_column = "name" ) |>
-  sf::st_set_crs(3857) # Ensuring the crs is set (I like to have redundancies)
+# Build move2 object and calculate speed (m/s → km/hr).
+# mt_speed() is track-aware and sets NA for the last fix of each track automatically.
+m1 <- mt_as_move2(ele_dataset,
+                  time_column     = "timestamp_corrected",
+                  track_id_column = "name") %>%
+  sf::st_set_crs(local_crs) %>%
+  mutate(speed = mt_speed(.))
 
-# Calculating movement speed and displacement distances
-m1 %<>% group_by(mt_track_id()) %>%
-  mutate(speed = mt_speed(.), displacement = c(st_distance(
-  !!!syms(attr(., "sf_column")),
-  (!!!syms(attr(., "sf_column")))[row_number() == 1]))) %>%
-  mutate(x = st_coordinates(m1)[,1], y = st_coordinates(m1)[,2]) %>% # now adding in x, y coord columns to reference later
-  ungroup()
+# Speed is NA for the last fix of each track (no subsequent point to calculate from).
+# The count of NAs should equal the number of individuals.
+if (sum(is.na(m1$speed)) != n_ele) warning("NA speed count does not match number of individuals — check data.")
 
-# This is a gutcheck to make sure that the number of NAs equals number of individuals.
-# NAs occur because speed cannot be calculated for the last datapoint
-if (length(unique(ele_dataset$name)) == length(which(is.na(m1$speed)))) {
-  print("TRUE") # number of NAs should equal number of individuals
-} else {
-  print("FALSE")
-}
+m1$speed <- drop_units(set_units(m1$speed, km/hr))
 
-# Speed is calculated in m/s or m/hr, so need to change this to km/hr and then drop labeling of units (so now just classified as a number)
-class(m1$speed) # Showing you that its classified as a unit type, which can't be used by a lot of R packages
-m1$speed <- set_units(m1$speed, km/hr)
-m1$speed <- drop_units(m1$speed)
-class(m1$speed) # Now numeric class
+# Add season, day/night, and historical/current period columns
+m1 %<>% mutate(
+  month     = month(timestamp_corrected),
+  season    = ifelse(month %in% dry_months, "Dry", "Wet"),
+  time_num  = as.numeric(format(timestamp_corrected, "%H%M")),
+  day_night = ifelse(time_num < day_start | time_num > day_end, "Night", "Day"),
+  Period    = ifelse(timestamp_corrected < historical_cutoff, "Historical", "Current")
+)
 
-# Determining a unified scale for speed across individuals (may not end up using this)
-m1 %<>% mutate(speed_quantile = ntile(speed, 20)) # Breaking speed into 20 classes
-head(m1)
+##===========================================================================##
+## SPATIAL TRAJECTORY OBJECTS                                                 ##
+##===========================================================================##
 
-# Creating season and day/night columns. 
-# You will need to change for applying to other datasets to match the conditions in your area of interest
-m1 %<>% mutate(month = month(timestamp_corrected)) %>% 
-  mutate(season = ifelse(month %in% c(1,2,11,12), "dry", "wet"),# multiple wet seasons
-         time_numeric = as.numeric(format(timestamp_corrected, "%H%M"))) %>%
-  mutate(day_night = ifelse(time_numeric < 530 | time_numeric > 2000, "Night", "Day"))
-head(m1)
+# Single line spanning each individual's full trajectory
+m1_lines <- mt_track_lines(m1)
 
-# Convert each individual's entire trajectory into a spatial line
-m1_lines <- m1 # First creating a duplicate of m1, called m1_lines
-m1_lines <- mt_track_lines(m1_lines) 
-class(m1_lines) # Checking on the class of this object - you'll see four classes. The sf means that this is a spatial object
-#st_write(m1_lines, "Data/test.shp") # Un-comment this line if you want to write as a shapefile for plotting in ArcGIS
+# Line segment connecting each consecutive pair of GPS fixes
+m1$segments <- mt_segments2(m1)
 
-# Create a segment (or spatial line) for each pair of consecutive GPS locations (this is different than above where each entire trajectory is a line)
-m1$segments <- mt_segments2(m1) # Make sure to source the function "mt_segments2" at top to use this function
-head(m1) # see the "segments" column identifying the coordinates of the start and end of each segment)
+# Per-individual sf objects with segments as the active geometry
+speed.list <- lapply(seq_along(ele_names), function(i) {
+  m2 <- m1 %>% filter(name == ele_names[i])
+  st_geometry(m2) <- "segments"
+  mt_track_id(m2) <- NULL
+  m2
+})
 
-# Create a list to hold each individual as a separate sf object
-speed.list <- list()
+##===========================================================================##
+## BOUNDARY LAYER                                                             ##
+##===========================================================================##
 
-for (i in 1:length(mt_track_data(m1)$name)){
-  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) # Creating new object for each individual
-  st_geometry(m2) <- "segments" # Setting line segments as the active geometry
-  mt_track_id(m2) <- NULL # makes this only an sf/dataframe object (i.e. removes move2 - you can see this by entering class(m1))
-  speed.list[[i]] <- m2 # saving the individual as an element in the list (notice the brackets around i)
-  
-}
+bd <- st_read(boundary_file) %>%
+  st_transform(crs = local_crs)
 
-rm(m2) # Removing m2 since this object is no longer needed
+##===========================================================================##
+## BOUNDING BOXES                                                             ##
+##===========================================================================##
 
-
-
-##---------------------------------------------------------------------------
-# Load boundary layer - **change file path name to the location of your boundary layer on your computer
-bd <- st_read("Data/Mapdata/Ewaso/property_boundary_gcs_wgs84.shp")
-names(bd)
-head(bd)
-unique(bd$LANDUSE)
-
-# Projecting to UTMs
-bd <- bd %>% st_transform(., crs = 3857) # Change this crs to match your location
-
-# Create bounding box around the boundary layer
-box_buf_fr <- st_bbox(bd) %>% # This creates a bounding box object, but this object is hard to work with
-  st_as_sfc() %>% # have to first convert it to an sfc, which is simple spatial object
-  st_as_sf() %>% st_buffer(., dist = 30000) # This finally converts to an sf object, and then buffers it by 30 km, but this can be changed
-#plot(box_buf_fr) # Un-comment to take a look at it
-
-# Create bounding box around all of the tracking data
-box_buf_move <- st_bbox(m1) %>% 
+# Around the full boundary (used for population-level maps and the raster template)
+box_buf_fr <- st_bbox(bd) %>%
   st_as_sfc() %>%
-  st_as_sf() 
+  st_as_sf() %>%
+  st_buffer(dist = boundary_buffer)
 
+# Around all tracking data (used for multi-individual maps)
+box_buf_move <- st_bbox(m1) %>%
+  st_as_sfc() %>%
+  st_as_sf()
 
-# Creating individual boundary boxes. First, creating a list to hold each bounding box. 
-bbox.buf.list <- list()
-
-for (i in 1:length(ele_names)) {
-  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) 
-  bbox.buf.list[[i]] <- st_bbox(m2) %>% 
+# Per-individual bounding boxes with buffer (used for individual maps)
+bbox.buf.list <- lapply(seq_along(ele_names), function(i) {
+  m1 %>%
+    filter(name == ele_names[i]) %>%
+    st_bbox() %>%
     st_as_sfc() %>%
-    st_as_sf() %>% st_buffer(., dist = 10000) # this buffer size can be adjusted based on the look of your maps
-}
+    st_as_sf() %>%
+    st_buffer(dist = individual_buffer)
+})
 
-rm(m2)
+##===========================================================================##
+## SEASONAL MCPs                                                              ##
+##===========================================================================##
 
+# 100th-percentile MCP for wet and dry season per individual
+mcp.list <- lapply(seq_along(ele_names), function(i) {
+  ind <- m1 %>% filter(name == ele_names[i])
 
-##---------------------------------------------------------------------------
-# Creating empty raster for use in maps like the average speed map
-template_raster <- rast(ext(box_buf_fr), nrows = 1000, ncol = 1000) # may need to adjust number of rows and columns
-crs(template_raster) <- crs(m1) # Setting the coordinate reference system to the same as our tracking data
-values(template_raster) <- 0 # Setting raster values to zero
-names(template_raster) <- "layer" # Renaming the raster's name to be able to refer to it later if needed (good practice)
-#plot(template_raster) # Un-comment this to take a look
-template_raster # to see the raster's parameters
+  make_mcp <- function(data, season_label) {
+    poly <- st_sf(mcp(data, percentile = 100))
+    st_geometry(poly) <- "m2_geo"
+    poly %>% mutate(Season = season_label)
+  }
 
+  rbind(
+    make_mcp(ind %>% filter(season == "Wet"), "Wet"),
+    make_mcp(ind %>% filter(season == "Dry"), "Dry")
+  )
+})
 
-# items needed for-------------------------------------------------------------- 
-# STUDY AREA MAP-------------------------- 
-#NA
+##===========================================================================##
+## RASTER TEMPLATE                                                            ##
+##===========================================================================##
 
-# SPEED MAP-------------------------- 
-#NA
-
-# DAY-NIGHT TRACKS MAP-------------------------- 
-#NA
-
-# Seasonal MCP MAPS-------------------------- 
-mcp.list <- list() # Create a list to hold seasonal mcp info for each individual
-
-# Create a separate MCP for wet and dry months
-for (i in 1:length(ele_names)) {
-  m2.wet <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) %>%
-    filter(season == "wet") # Filtering for wet season tracks
-  m2.dry <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i]) %>% 
-    filter(season == "dry") # Filtering for dry season tracks
-  
-  m2.wet <- st_sf(mcp(m2.wet, percentile = 100)) # Use the mcp function sourced at the top of this script, and convert it to an sf object
-  st_geometry(m2.wet) <- "m2_geo" # Rename the geometry column so we can refer to it later if needed
-  m2.wet <- m2.wet %>% mutate(Season = "Wet") # Creating a new column called Season, and entering "wet" as the values
-  m2.dry <- st_sf(mcp(m2.dry, percentile = 100)) 
-  st_geometry(m2.dry) <- "m2_geo" # Rename the geometry column so we can refer to it later if needed
-  m2.dry <- m2.dry %>% mutate(Season = "Dry") # Creating a new column called Season, and entering "Dry" as the values
-  
-  m2 <- rbind(m2.wet, m2.dry) # Combining these two objects into one
-  
-  mcp.list[[i]] <- m2
-  
-  # Extract x and y for plotting
-  #m2.mcp.dat <- data.frame(st_geometry(m2.mcp)[[1]][[1]]) %>% mutate(mcp = 1)
-}
-
-rm(m2.wet);rm(m2.dry);rm(m2) # Removing the objects we no longer need
-
-
-# HOME RANGE/UTILIZATION DISTRIBUTION MAPS-------------------------- 
-#NA
-
-# AVERAGE SPEED PER GRID CELL MAPS-------------------------- 
-# 
-high_val <- max(m1$speed, na.rm = TRUE)
-
-mid_val <- median(m1$speed, na.rm = TRUE)
-
-low_val <- min(m1$speed, na.rm = TRUE)
-
-
-# POINTS BY SEASON MAPS-------------------------- 
-#NA
-
-
+# Empty raster over the study area used as the grid for rasterizing point data
+template_raster <- rast(ext(box_buf_fr), nrows = raster_res, ncols = raster_res)
+crs(template_raster) <- crs(m1)
+values(template_raster) <- 0
+names(template_raster) <- "layer"

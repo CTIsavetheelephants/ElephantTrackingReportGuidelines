@@ -1,41 +1,32 @@
-# Needed functions - **change the source script path name to location on your computer
-# For creating line segments for each consecutive pair of gps fixes
-source("Code/mt_segments2.R")
+##===========================================================================##
+## POINTS BY SEASON MAP
+## Plots each GPS fix as a point colored by season (Wet / Dry), using the
+## season definitions set in Mapping_setup.R. One map per individual.
+##===========================================================================##
 
-
-##---------------------------------------------------------------------------
-##---------------------------------------------------------------------------
-# POINTS BY SEASON MAPS
 points_by_seasonMAP <- list()
 
-for (i in 1:length(mt_track_data(m1)$name)) {
-  
-  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
-  bounds <- st_bbox(bbox.buf.list[[i]])
-  me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = 11)
-  bd_crop <- st_crop(bd, bounds)
-  
+for (i in seq_along(ele_names)) {
+
+  m2      <- m1 %>% filter(name == ele_names[i])
+  bounds  <- st_bbox(bbox.buf.list[[i]])
+  me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = zoom_level)
+  e       <- ext(me.rast)
+  bd_crop <- st_filter(bd, st_as_sfc(st_bbox(bounds)))
+
   points_by_seasonMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
-    #geom_sf(data = bd_crop, fill = NA) +
-    geom_sf(data = m2, aes(color = season), alpha = 0.5, shape = 20, size = 0.8) +
-    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
-    coord_sf(crs = 3857) +
-    labs(color="Season") + 
-    annotation_scale(location = "bl",
-                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
-    ggtitle("Points by Season") + 
-    theme_classic() +
-    theme(plot.title = element_text(size=10, margin=margin(0,0,-5,10))) + 
-    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
-          legend.key.height = unit(0.5, 'cm'), #change legend key height
-          legend.key.width = unit(0.5, 'cm'), #change legend key width
-          legend.title = element_text(size=8), #change legend title font size
-          legend.text = element_text(size=6),
-          legend.margin=margin(0,0,0,0),
-          legend.box.margin=margin(0,10,0,-10))
-    
+    geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.4) +
+    geom_sf(data = m2, aes(color = season), shape = 20, size = 0.8, alpha = 0.7) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2, color = "grey20") +
+    coord_sf(crs = local_crs, xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
+    scale_color_manual(
+      name   = "Season",
+      values = c(Wet = "#3498DB", Dry = "#E67E22")
+    ) +
+    ggtitle("Points by Season") +
+    map_scalebar + map_northarrow + map_theme
+
 }
 
 points_by_seasonMAP[[1]]

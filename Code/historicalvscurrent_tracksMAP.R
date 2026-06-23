@@ -1,45 +1,31 @@
-# Needed functions - **change the source script path name to location on your computer
-# For creating line segments for each consecutive pair of gps fixes
-source("Code/mt_segments2.R")
+##===========================================================================##
+## HISTORICAL VS. CURRENT TRACKS MAP
+## Colors track segments by whether they fall before or after the cutoff date
+## set in Mapping_setup.R (historical_cutoff). Shows all individuals on one
+## map — useful for comparing range shifts over time.
+##===========================================================================##
 
+# The Period column ("Historical" / "Current") is added in Mapping_setup.R.
+# Convert segments geometry to active geometry for plotting.
+m2 <- m1
+st_geometry(m2) <- "segments"
+mt_track_id(m2) <- NULL
 
-##---------------------------------------------------------------------------
-##---------------------------------------------------------------------------
-# Historical versus Current Tracks
-# Add column to data indicating historical and current tracks. Change timezone format if needed, and change date to start of current data
-date_defs <- as.POSIXct(c("2025-01-01 23:59:59"), 
-                        format = "%Y-%m-%d %H:%M:%S", tz = "Africa/Nairobi")
-m1 %<>% mutate(Period = ifelse(timestamp_corrected < date_defs, "historical", "current"))
-
-m2 <- m1 
-st_geometry(m2) <- "segments" # Setting line segments as the active geometry
-mt_track_id(m2) <- NULL # makes this only an sf/dataframe object (i.e. removes move2)
-
-# Layers and basemaps
-bounds <- st_bbox(box_buf_move)
-me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = 11)
-bd_crop <- st_crop(bd, bounds)
+bounds  <- st_bbox(box_buf_move)
+me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = zoom_level)
+e       <- ext(me.rast)
+bd_crop <- st_filter(bd, st_as_sfc(st_bbox(bounds)))
 
 historicalvscurrent_tracksMAP <- ggplot() +
   geom_spatraster_rgb(data = me.rast) +
-  geom_sf(data = bd_crop, fill = NA) +
-  geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
-  geom_sf(data = m2, aes(color = Period), show.legend = "line") + # to subset to the first 2 individuals, subset m1_lines via m1_lines[c(1:2),]
-  coord_sf(crs = 3857) +
-  labs(color="Period") + 
-  scale_color_manual(na.value = "transparent", values = c("red","grey")) +
-  annotation_scale(location = "bl",
-                   pad_x = unit(2.5, "cm"), width_hint = 0.2) +
-  ggtitle("Historical versus Current") + 
-  theme_classic() +
-  theme(plot.title = element_text(size=10, margin=margin(0,0,-5,10))) + 
-  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-  theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
-        legend.key.height = unit(0.5, 'cm'), #change legend key height
-        legend.key.width = unit(0.5, 'cm'), #change legend key width
-        legend.title = element_text(size=8), #change legend title font size
-        legend.text = element_text(size=6),
-        legend.margin=margin(0,0,0,0),
-        legend.box.margin=margin(0,10,0,-10))
+  geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.4) +
+  geom_sf_text(data = bd_crop, aes(label = NAME), size = 2, color = "grey20") +
+  geom_sf(data = m2, aes(color = Period), show.legend = "line",
+          linewidth = 0.3, alpha = 0.8) +
+  coord_sf(crs = local_crs, xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
+  scale_color_manual(values = c(Historical = "#9B9B9B", Current = "#E84040")) +
+  labs(color = "Period") +
+  ggtitle("Historical vs. Current Tracks") +
+  map_scalebar + map_northarrow + map_theme
 
 historicalvscurrent_tracksMAP

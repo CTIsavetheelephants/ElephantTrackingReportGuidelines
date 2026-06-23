@@ -1,89 +1,35 @@
-library(sp)
-library(terra)
-library(move)
-library(move2)
-library(tidyverse)
-library(sf)
-library(RColorBrewer)
-library(classInt)
-library(amt)
-library(ggpubr)
-library(gridExtra)
-library(elevatr)
-library(ggplot2)
-library(raster)
-library(ggnewscale)
-library(tidyterra)
-library(magrittr)
-library(units)
-library(lubridate)
-library(ggmap)
-library(viridis)
-library(OpenStreetMap)
-library(rnaturalearth)
-library(osmdata)
-library(tmap)
-library(tmaptools)
-library(basemaps)
-library(ggspatial)
-library(adehabitatHR)
-library(gridExtra)
-library(ggmap)
+##===========================================================================##
+## POPULATION HEATMAP
+## Counts GPS fixes per grid cell across all individuals to show where the
+## population spends the most time. Uses a coarser grid than the individual
+## speed maps to make the population-level pattern clearer.
+##===========================================================================##
 
-# Needed functions - **change the source script path name to location on your computer
-# For creating line segments for each consecutive pair of gps fixes
-source("Code/mt_segments2.R")
+# Coarsen the template raster by a factor of 5 for a population-level view.
+# Increase fact for larger (smoother) cells; decrease for more detail.
+template_pop <- aggregate(template_raster, fact = 5, fun = "mean")
 
-# For generating MCPs
-source("Code/mcp.R")
+point_density <- terra::rasterize(vect(m1), template_pop, fun = "sum", background = NA)
 
-# For initial coding and data setup
-source("Code/Mapping_setup.R") # For specific projects (e.g., South Sudan) that the CTI has coded, please see your project folder and source that Mapping setup script instead
+bounds  <- st_bbox(box_buf_move)
+me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = zoom_level)
+e       <- ext(me.rast)
+bd_crop <- st_filter(bd, st_as_sfc(st_bbox(bounds)))
 
-set_defaults(map_service = "osm", map_type = "streets")
-
-##---------------------------------------------------------------------------
-##---------------------------------------------------------------------------
-# Point density - population-level heatmap
-template_raster_2 <- aggregate(template_raster, fact=5, fun = "mean") # Change the "fact" to increase or decrease grid cell size
-sf_use_s2(FALSE)
-
-# Creating the heatmap as a raster
-point.dens <- terra::rasterize(vect(m1), template_raster_2, fun = "sum", background = NA)
-  
-# Layers and basemaps
-bounds <- st_bbox(box_buf_move)
-me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = 11)
-bd_crop <- st_crop(bd, bounds)
-  
 population_heatMAP <- ggplot() +
-    geom_spatraster_rgb(data = me.rast) +
-    geom_sf(data = bd_crop, fill = NA) +
-    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
-    geom_spatraster(data = point.dens) +
-    coord_sf(crs = 3857) +
-    scale_fill_gradientn(na.value = "transparent", 
-                         colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.8)) +
-    annotation_scale(location = "bl",
-                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
-    ggtitle("Population Heatmap") +
-    labs(fill = "Intensity") + 
-  theme_classic() +
-  theme(plot.title = element_text(size=10, margin=margin(0,0,-5,10))) + 
-  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-  theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
-        legend.key.height = unit(0.5, 'cm'), #change legend key height
-        legend.key.width = unit(0.5, 'cm'), #change legend key width
-        legend.title = element_text(size=8), #change legend title font size
-        legend.text = element_text(size=6),
-        legend.margin=margin(0,0,0,0),
-        legend.box.margin=margin(0,10,0,-10))
-  
+  geom_spatraster_rgb(data = me.rast) +
+  geom_spatraster(data = point_density) +
+  geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.4) +
+  geom_sf_text(data = bd_crop, aes(label = NAME), size = 2, color = "grey20") +
+  coord_sf(crs = local_crs, xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
+  scale_fill_viridis_c(
+    option   = "magma",
+    direction = -1,
+    alpha    = 0.8,
+    name     = "Fix\nCount",
+    na.value = "transparent"
+  ) +
+  ggtitle("Population Heatmap") +
+  map_scalebar + map_northarrow + map_theme
+
 population_heatMAP
-
-
-
-
-
-
-

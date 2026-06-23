@@ -1,73 +1,65 @@
-# Needed functions - **change the source script path name to location on your computer
-# For creating line segments for each consecutive pair of gps fixes
-source("Code/mt_segments2.R")
+##===========================================================================##
+## UTILIZATION DISTRIBUTION (KDE HOME RANGE) MAP
+## Estimates a kernel density home range for each individual using bandwidth
+## selection method "href". The density surface is rescaled to 0–100 for
+## easier visual interpretation. One map per individual.
+##===========================================================================##
 
-rescale <- function(x) (x-minmax(rast(x))[[1]])/(minmax(rast(x))[[2]] - minmax(rast(x))[[1]]) * 100
+# Rescale a terra raster to a 0-100 range
+rescale_raster <- function(x) {
+  mn <- minmax(x)[[1]]
+  mx <- minmax(x)[[2]]
+  (x - mn) / (mx - mn) * 100
+}
 
-#---------------------------------------------------------------------------
-#---------------------------------------------------------------------------
-# HOME RANGE/UTILIZATION DISTRIBUTION MAPS
-# Estimating home range using KDE
+# --- Estimate KDE for each individual ---
 ud.list <- list()
 
-for (i in 1:length(mt_track_data(m1)$name)) {
-  m2 <- m1 %>% filter(name == sort(mt_track_data(m1)$name)[i])
-  mt_track_id(m2) <- NULL # converts to just an sf object
-  m2 <- m2 %>% mutate(name = sort(mt_track_data(m1)$name)[i]) # have to add individual id back in
-  
-  # First: Kernel home range for each individual
-  m2_spat <- as(m2, "Spatial") # first convert to spatialpointsdataframe to use kernelUD
-  m2_spat <- m2_spat[,"name"] # including only unique id
-  m2_spat_ud <- kernelUD(m2_spat, h = "href", extent = 0.5, grid = 100) # increase grid for finer resolution
-  
-  m2_spat_ud_rast <- raster(estUDm2spixdf(m2_spat_ud))
-  m2_spat_ud_rast[m2_spat_ud_rast < 0.000000000005] <- NA
-  m2_spat_ud_rast <- rescale(m2_spat_ud_rast) # for easier plotting
-  
-  names(m2_spat_ud_rast) <- "layer"
-  
-  ud.list[[i]] <- m2_spat_ud_rast
+for (i in seq_along(ele_names)) {
+
+  m2 <- m1 %>%
+    filter(name == ele_names[i]) %>%
+    { mt_track_id(.) <- NULL; . } %>%
+    mutate(name = ele_names[i])
+
+  m2_spat    <- as(m2, "Spatial")[, "name"]
+  m2_ud      <- kernelUD(m2_spat, h = "href", extent = 0.5, grid = 100)
+
+  # Convert to terra raster; remove near-zero edge values before rescaling
+  ud_rast    <- rast(raster(estUDm2spixdf(m2_ud)))
+  ud_rast[ud_rast < 1e-12] <- NA
+  ud_rast    <- rescale_raster(ud_rast)
+  names(ud_rast) <- "layer"
+
+  ud.list[[i]] <- ud_rast
 }
 
 
-#plot(ud.list[[1]]) # visualize 
-
-
-# Creating list of maps of utilization distributions for all individuals
+# --- Map each individual's UD ---
 utilization_distributionMAP <- list()
 
-for (i in 1:length(mt_track_data(m1)$name)) {
-  
-  bounds <- bbox.buf.list[[i]]
-  ud.list_sub <- rast(ud.list[[i]])
-  ud.list_sub <- crop(ud.list_sub, bounds)
-  me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = 11)
-  bd_crop <- st_crop(bd, bounds)
-  
+for (i in seq_along(ele_names)) {
+
+  bounds      <- bbox.buf.list[[i]]
+  me.rast     <- get_tiles(st_bbox(bounds), provider = "OpenStreetMap", zoom = zoom_level)
+  e           <- ext(me.rast)
+  bd_crop     <- st_filter(bd, st_as_sfc(st_bbox(bounds)))
+  ud_sub      <- crop(ud.list[[i]], bounds)
+
   utilization_distributionMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
-    #geom_sf(data = bd_crop, fill = NA) +
-    geom_spatraster(data = ud.list_sub) +
-    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
-    coord_sf(crs = 3857) +
-    scale_fill_gradientn(na.value = "transparent", 
-                         colours = alpha(c("palegreen", "springgreen4", "gold", "red","#7F0000"), 0.5)) +
-    labs(fill="Probability") + 
-    annotation_scale(location = "bl",
-                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
-    ggtitle("Home Range") + 
-    theme_classic() +
-    theme(plot.title = element_text(size=10, margin=margin(0,0,-5,10))) + 
-    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
-          legend.key.height = unit(0.5, 'cm'), #change legend key height
-          legend.key.width = unit(0.5, 'cm'), #change legend key width
-          legend.title = element_text(size=8), #change legend title font size
-          legend.text = element_text(size=6),
-          legend.margin=margin(0,0,0,0),
-          legend.box.margin=margin(0,10,0,-10))
-  
+    geom_spatraster(data = ud_sub) +
+    geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.4) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2, color = "grey20") +
+    coord_sf(crs = local_crs, xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
+    scale_fill_gradientn(
+      colours  = alpha(c("green", "yellow", "red"), 0.75),
+      name     = "Intensity\nof Use",
+      na.value = "transparent"
+    ) +
+    ggtitle("Intensity of Use") +
+    map_scalebar + map_northarrow + map_theme
+
 }
 
 utilization_distributionMAP[[1]]
-

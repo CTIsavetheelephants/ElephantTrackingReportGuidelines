@@ -1,46 +1,34 @@
-# Needed functions - **change the source script path name to location on your computer
-# For creating line segments for each consecutive pair of gps fixes
-source("Code/mt_segments2.R")
+##===========================================================================##
+## DAY / NIGHT TRACKS MAP
+## Colors each track segment by whether the fix was recorded during the day
+## or at night, using the thresholds set in Mapping_setup.R. One map per
+## individual.
+##===========================================================================##
 
-
-##---------------------------------------------------------------------------
-##---------------------------------------------------------------------------
-# DAY-NIGHT TRACKS MAP
-# Creating list of maps of day/night tracks for all individuals
 daynight_tracksMAP <- list()
 
-for (i in 1:length(mt_track_data(m1)$name)) {
-  
-  bounds <- st_bbox(bbox.buf.list[[i]])
-  speed.list_sub <- speed.list[[i]]
-  speed.list_sub <- st_transform(speed.list_sub, crs = 3857)
-  me.rast <- get_tiles(bounds, provider = "OpenStreetMap", zoom = 11)
-  bd_crop <- st_crop(bd, bounds)
-  
+for (i in seq_along(ele_names)) {
+
+  bounds    <- st_bbox(bbox.buf.list[[i]])
+  me.rast   <- get_tiles(bounds, provider = "OpenStreetMap", zoom = zoom_level)
+  e         <- ext(me.rast)
+  bd_crop   <- st_filter(bd, st_as_sfc(st_bbox(bounds)))
+  speed_sub <- speed.list[[i]]
+
   daynight_tracksMAP[[i]] <- ggplot() +
     geom_spatraster_rgb(data = me.rast) +
-    #geom_sf(data = bd_crop, fill = NA) +
-    geom_sf(data = speed.list_sub, aes(color = day_night), show.legend = "line", 
-            size = 0.3, alpha = 0.5) +
-    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2) +
-    coord_sf(crs = 3857) +
-    scale_color_manual(values = c(Day = "yellow", Night = "red")) +
-    labs(color="Day/Night") + 
-    annotation_scale(location = "bl",
-                     pad_x = unit(2.5, "cm"), width_hint = 0.2) +
-    ggtitle("Day/Night Tracks") + 
-    theme_classic() +
-    theme(plot.title = element_text(size=10, margin=margin(0,0,-5,10))) + 
-    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-    theme(legend.key.size = unit(0.5, 'cm'), #change legend key size
-          legend.key.height = unit(0.5, 'cm'), #change legend key height
-          legend.key.width = unit(0.5, 'cm'), #change legend key width
-          legend.title = element_text(size=8), #change legend title font size
-          legend.text = element_text(size=6),
-          legend.margin=margin(0,0,0,0),
-          legend.box.margin=margin(0,10,0,-10))
-  
+    geom_sf(data = bd_crop, fill = NA, color = "grey30", linewidth = 0.4) +
+    geom_sf(data = speed_sub, aes(color = day_night),
+            show.legend = "line", linewidth = 0.4, alpha = 0.85) +
+    geom_sf_text(data = bd_crop, aes(label = NAME), size = 2, color = "grey20") +
+    coord_sf(crs = local_crs, xlim = c(e[1], e[2]), ylim = c(e[3], e[4]), expand = FALSE) +
+    scale_color_manual(
+      name   = "Period",
+      values = c(Day = "#FFB300", Night = "#1B2A6B")
+    ) +
+    ggtitle("Day / Night Tracks") +
+    map_scalebar + map_northarrow + map_theme
+
 }
 
 daynight_tracksMAP[[1]]
-

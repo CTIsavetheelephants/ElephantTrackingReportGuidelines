@@ -1,115 +1,131 @@
-#devtools::install_github("16EAGLE/moveVis") #may need to install
+##===========================================================================##
+## ANIMATIONS
+## Produces animated GIFs of elephant movement tracks using two approaches:
+##   1. moveVis — for all individuals or any individual over a full dataset
+##   2. gganimate — for a single individual over a focused time window
+##
+## Run Mapping_setup.R before this script.
+## Change the file paths and date filters marked with ** to match your data.
+##===========================================================================##
+
+#devtools::install_github("16EAGLE/moveVis") # install from GitHub if needed
 library(moveVis)
 library(move)
 library(gganimate)
+library(basemaps)
 
-# Needed functions - **change the source script path name to location on your computer
 source("Code/Mapping_setup.R")
 
+##===========================================================================##
+## SECTION 1: ALL-INDIVIDUAL ANIMATION (moveVis)
+##===========================================================================##
 
-##---------------------------------------------------------------------------
-ele_dataset <- ele_dataset %>%
-  st_transform(., crs = 32637) %>% # please change the crs number to the epsg code for your area (go here to search: https://spatialreference.org/explorer.html)
+# Re-project for moveVis (uses UTM rather than Web Mercator for accuracy)
+ele_anim <- ele_dataset %>%
+  st_transform(crs = utm_crs) %>%
   arrange(name, timestamp_corrected) %>%
-  mutate(x_coord = st_coordinates(.)[,1], y_coord = st_coordinates(.)[,2])
+  mutate(
+    x_coord = st_coordinates(.)[, 1],
+    y_coord = st_coordinates(.)[, 2]
+  )
 
-# Convert movement data to move object
-m1 <- move(ele_dataset$x_coord, ele_dataset$y_coord, ele_dataset$timestamp_corrected,
-           proj = "EPSG:32637", animal = ele_dataset$name)
+m_move <- move(ele_anim$x_coord, ele_anim$y_coord, ele_anim$timestamp_corrected,
+               proj = paste0("EPSG:", utm_crs), animal = ele_anim$name)
 
+# Align all individuals to a common time grid (mean fix interval)
+m_aligned <- align_move(m_move, res = "mean", unit = "hours", spaceMethod = "euclidean")
 
-
-##---------------------------------------------------------------------------
-# Creating one map of average speed for all individuals together
-r_times <- as.POSIXct("2018-05-15 07:00:00")
-
-# Change res to numeric value like 20 or higher to help with R memory issues 
-m <- align_move(m1, res = "mean", unit = "hours", spaceMethod = "euclidean")
-
-# create spatial frames with a OpenStreetMap watercolour map
-frames <- frames_spatial(m, map_type = "topographic", map_service = "osm", 
-                         alpha = 0.5, trace_show = TRUE) %>% 
-  add_labels(x = "X", y = "Y") %>% # add some customizations, such as axis labels
-  add_scalebar() %>% 
-  add_timestamps(type = "label") %>% 
+frames_all <- frames_spatial(
+  m_aligned,
+  map_type    = "topographic",
+  map_service = "osm",
+  alpha       = 0.5,
+  trace_show  = TRUE
+) %>%
+  add_labels(x = "X", y = "Y") %>%
+  add_scalebar() %>%
+  add_timestamps(type = "label") %>%
   add_progress()
 
-frames <- add_gg(frames, gg = expr(guides(linetype = "none")))
-  
-frames[[100]] # preview one of the frames, e.g. the 100th frame
-  
-# animate frames; add in fps = 1 to slow down the animation (or 1.5 or 2)
-animate_frames(frames, out_file = "allele_samburu_animations.gif")
-  
+frames_all <- add_gg(frames_all, gg = expr(guides(linetype = "none")))
+
+frames_all[[100]] # preview frame 100 before rendering
+
+animate_frames(frames_all, out_file = "Outputs/allele_animations.gif")
 
 
-##---------------------------------------------------------------------------
-r_times <- as.POSIXct("2018-05-15 07:00:00")
+##===========================================================================##
+## SECTION 2: PER-INDIVIDUAL ANIMATIONS (moveVis)
+##===========================================================================##
 
-for (i in 1:length(ele_names)){
-  m <- align_move(m1[[3]], res = "mean", unit = "hours", spaceMethod = "euclidean")
-  
-  # create spatial frames with a OpenStreetMap watercolour map
-  frames <- frames_spatial(m, map_type = "streets", map_service = "osm",
-                           alpha = 0.5, trace_show = TRUE) %>% 
-    add_labels(x = "X", y = "Y") %>% # add some customizations, such as axis labels
-    add_scalebar() %>% 
-    add_timestamps(type = "label") %>% 
+for (i in seq_along(ele_names)) {
+
+  m_ind <- align_move(m_move[[i]], res = "mean", unit = "hours", spaceMethod = "euclidean")
+
+  frames_ind <- frames_spatial(
+    m_ind,
+    map_type    = "streets",
+    map_service = "osm",
+    alpha       = 0.5,
+    trace_show  = TRUE
+  ) %>%
+    add_labels(x = "X", y = "Y") %>%
+    add_scalebar() %>%
+    add_timestamps(type = "label") %>%
     add_progress()
-  
-  frames <- add_gg(frames, gg = expr(guides(linetype = "none")))
-  
-  frames <- frames[c(1:500)] # preview one of the frames, e.g. the 100th frame
-  
-  # animate frames
-  animate_frames(frames, out_file = paste0("Data/", ele_names[[i]], "_animations.gif", collapse = ""))
-  
+
+  frames_ind <- add_gg(frames_ind, gg = expr(guides(linetype = "none")))
+  frames_ind <- frames_ind[1:500] # trim to first 500 frames; adjust as needed
+
+  animate_frames(
+    frames_ind,
+    out_file = paste0("Outputs/", ele_names[[i]], "_animation.gif")
+  )
+
 }
 
-##---------------------------------------------------------------------------
-# Another option focusing on one individual
-armstrong <- read.csv("Data/Movementdata/Samburu_May15toJuly152024.csv", header = TRUE) %>%
+
+##===========================================================================##
+## SECTION 3: SINGLE-INDIVIDUAL FOCUSED ANIMATION (gganimate)
+## ** Customise the individual name, file path, and date window below
+##===========================================================================##
+
+# ** Change the CSV path, individual name, and date window to match your data
+ind_data <- read.csv("Data/Movementdata/Samburu_May15toJuly152024.csv", header = TRUE) %>%
   dplyr::select(fixtime, geometry, region, country, sex, name, species) %>%
-  filter(species == "elephant", sex == "male", name == "Armstrong") %>%
+  filter(species == "elephant", name == "Armstrong") %>%  # ** change name
   st_as_sf(wkt = "geometry", crs = 4326) %>%
-  mutate(timestamp_corrected = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = "Africa/Nairobi")) %>%
-  mutate(lon = st_coordinates(.)[,1], lat = st_coordinates(.)[,2]) %>%
-  dplyr::arrange(name, fixtime) %>%
-  dplyr::rename(id = name) %>%
-  dplyr::distinct(id, lon, lat, timestamp_corrected, .keep_all = TRUE) %>%
-  st_transform(., crs = 3857) %>%
-  mutate(x = st_coordinates(.)[,1], y = st_coordinates(.)[,2]) %>%
-  filter(timestamp_corrected > as.POSIXct("2024-06-15 00:00:00", tz="Africa/Nairobi")) %>%
-  filter(timestamp_corrected < as.POSIXct("2024-06-30 00:00:00", tz="Africa/Nairobi")) %>%
-  mutate(time_reduced = as.POSIXct(format(as.POSIXct(timestamp_corrected, format = '%m/%d/%Y %H:%M:%S'), format = '%m/%d/%Y %H:%M'), format = '%m/%d/%Y %H:%M'))
+  mutate(
+    timestamp_corrected = as.POSIXct(fixtime, format = "%Y-%m-%d %H:%M:%S", tz = local_timezone),
+    x = st_coordinates(st_transform(., crs = local_crs))[, 1],
+    y = st_coordinates(st_transform(., crs = local_crs))[, 2]
+  ) %>%
+  st_transform(crs = local_crs) %>%
+  arrange(name, timestamp_corrected) %>%
+  # ** Change the date window below
+  filter(
+    timestamp_corrected > as.POSIXct("2024-06-15 00:00:00", tz = local_timezone),
+    timestamp_corrected < as.POSIXct("2024-06-30 00:00:00", tz = local_timezone)
+  )
 
-box_buf_armstrong <- st_bbox(armstrong) %>% 
-  st_as_sfc() %>%
-  st_as_sf() 
+bounds_ind <- st_bbox(ind_data) %>% st_as_sfc() %>% st_as_sf()
+me.rast_ind <- basemap_terra(st_bbox(bounds_ind))
 
-bounds <- st_bbox(box_buf_armstrong)
-me.rast <- basemap_terra(bounds)
-
-p <- ggplot()+
-  geom_spatraster_rgb(data = me.rast) +
-  
-  # lines and points
-  geom_path(data = armstrong, 
-            aes(x=x,y=y,group=id), 
-            alpha = 0.3, color = "red", linewidth = 1.5)+
-  geom_point(data = armstrong, 
-             aes(x=x,y=y,group=id),
-             shape=19, size = 2, color = "red")+
-  labs(x=NULL, y=NULL)+
-  theme_dark()+
+p <- ggplot() +
+  geom_spatraster_rgb(data = me.rast_ind) +
+  geom_path(data = ind_data, aes(x = x, y = y, group = name),
+            alpha = 0.4, color = "#E84040", linewidth = 1.2) +
+  geom_point(data = ind_data, aes(x = x, y = y),
+             shape = 19, size = 2, color = "#E84040") +
+  labs(x = NULL, y = NULL) +
+  theme_dark() +
   theme(panel.grid = element_blank())
-p
 
-
-anim = p + 
-  transition_reveal(along = timestamp_corrected)+
-  ease_aes('linear')+
+anim <- p +
+  transition_reveal(along = timestamp_corrected) +
+  ease_aes("linear") +
   ggtitle("Date: {frame_along}")
 
-animate(anim, nframes = 365, fps = 10, res = 150, , width = 600, height = 800)
-anim_save("Data/Armstrong_animation.gif", animation = animate(anim, nframes = 365, fps = 10, res = 150, , width = 600, height = 800))
+# ** Adjust nframes, fps, and dimensions as needed
+final_anim <- animate(anim, nframes = 365, fps = 10, res = 150, width = 600, height = 800)
+anim_save("Outputs/Armstrong_animation.gif", animation = final_anim)
