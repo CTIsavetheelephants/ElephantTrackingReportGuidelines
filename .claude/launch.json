@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "report-formatter",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8341", "--directory", "C:\\Users\\angie\\OneDrive\\Documents\\GitHub\\STE\\report-formatter"],
+      "port": 8341
+    }
+  ]
+}
