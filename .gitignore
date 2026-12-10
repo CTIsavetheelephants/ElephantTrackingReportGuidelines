@@ -36,3 +36,21 @@ po/*~
 rsconnect/
 Data
 Outputs/
+# Data files (never commit data, wherever it is saved)
+*.csv
+*.rds
+*.RData
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.gpkg
+*.geojson
+*.kml
+*.kmz
+*.xlsx
+*.xls
+*.zip
+Rplots.pdf
+/1
